@@ -122,11 +122,11 @@ def main() -> int:
     except Exception:
         proc.kill()
     err = proc.stderr.read()
-    lines = [l for l in err.splitlines() if "启动自检" in l]
+    lines = [l for l in err.splitlines() if "startup self-check" in l]
     check("启动自检行出现", bool(lines), lines[0][:100] if lines else "(无)")
     if lines:
         check("自检里报了工具数与 description 缺口",
-              "工具" in lines[-1] and "description" in lines[-1], lines[-1][:120])
+              "tools=" in lines[-1] and "description" in lines[-1], lines[-1][:120])
     print(f"\n== 结果: {'全部 PASS' if not fails else f'{len(fails)} 项 FAIL'} ==")
     for f in fails:
         print(f"  - {f}")

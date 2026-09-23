@@ -363,3 +363,25 @@
     `RigolScope._float()`（数值项拿到非数值响应 → "响应错位 + 处置建议"）与
     `align_session()`（`*IDN?` 判对齐 + 尝试排干）。DG832 的 USBTMC 节点当日两次掉进
     PnP Error，均用 `common/usb_reset.py --kind dg --allow-reset --verify-idn` 秒级恢复。
+- 2026-09-22（MCP stdio 编码：GBK → UTF-8；启动自检改 ASCII）：用户报 DSH 控制台出现
+  `xterm.js: Parsing error: {... code: 65533 ...}`（U+FFFD＝非 UTF-8 字节被按 UTF-8 解码），
+  且 traceback 行首被吃掉半截（现场片段 `ackages\anyio\_backends\_asyncio.py`）。根因**不在
+  仪器侧**：stdio 传输下 MCP 子进程的 stderr 是 **pipe**，Python 在中文 Windows 上按
+  **GBK(cp936)** 写中文日志，而客户端按 **UTF-8** 读 → 替换字符，xterm 解析器随后报
+  `code: 65533`。
+  - 编码矩阵实测（本机 `pythoncore-3.14-64`，stderr = pipe）：默认 `gbk`｜`PYTHONUTF8=1` →
+    `utf-8`｜`sys.stderr.reconfigure(encoding="utf-8")` → `utf-8`。复现：`"启动自检"` 在默认
+    口径下写出 `c6f4b6afd7d4bcec`（GBK 字节），按 UTF-8 解码全成替换字符。
+  - 修法（三条都落地）：① `server.py` **模块级** `sys.stderr.reconfigure(encoding="utf-8",
+    errors="backslashreplace")`——治本、不依赖客户端；只改现有 wrapper 的编码，不动对象、
+    不动 `sys.stdout.buffer`，不影响 `mcp.run()` 自建的协议流；② 启动自检与失败兜底**改纯
+    ASCII 英文**（异常用 `ascii(e)` 转义），标记词 `启动自检` → `startup self-check`；
+    ③ DSH 侧（用户配置，不在本仓）`~/.dsh/profiles/web/cordis.patch.yml` 的 `mcp-instrument`
+    加 `env: {PYTHONUTF8: '1'}`——**必须重启 DSH** 才生效（HMR 不重启已有 MCP 子进程）。
+  - 回归：`TEST_SCRIPTS/common/verify_mcp_tools_meta.py` §5 的匹配词同步改（`startup self-check`
+    / `tools=`）后**全部 PASS**；字节级复验——显式移除 `PYTHONUTF8`/`PYTHONIOENCODING`（回到
+    默认 GBK 口径）抓 server stderr = **401 字节 / 非 ASCII 0 个**，说明英文改动单独即可断掉
+    U+FFFD 这条路。`py_compile` 通过；patch YAML `yaml.compose` 语法 OK。
+  - 留痕：`TEST_DATA/common/mcp_stderr_encoding_20260922_183137.json`（编码矩阵 + 逐行 stderr）。
+  - 对齐提醒：自检行措辞变了，按中文字面 grep 的脚本/文档要跟改——本仓
+    `verify_mcp_tools_meta.py` 已同步，`docs/tool_optimization_20260915.md` 已加追记。

@@ -155,6 +155,40 @@ _PROFILE = _resolve_profile(sys.argv[1:])
 # 设备专用工具返回体里回填"本次实际用的地址"：模型名 → 解析层的 kind
 _MODEL_KIND = {"SDS": "sds", "SDG": "sdg", "DMM": "dmm", "DHO": "dho", "MHO": "mho",
                "DG832": "dg", "DH1766": "psu", "3458A": "ks3458a"}
+
+
+def _mirror_console(model_name: str, *, actor=None) -> None:
+    """让仪器中控重读这台仪器——**"agent 改了仪器 → 面板立刻看见"的唯一落点**。
+
+    为什么放在这里（`_call` 的 `audited()` 里）而不是每个工具里：`_call` 是**所有
+    设备操作的唯一收口**（legacy 68 个具名工具与 compact 的 `instr_call` 都经过
+    它）。改一处就覆盖全部，而且**将来新加工具不会漏**——这类"忘了同步"的缺陷
+    在两边各自维护时必然发生。
+
+    三条纪律：
+      1. **只镜像非 read_only**（调用方已按 `audited_tool` 判过）：读操作本就刷新
+         面板，再镜像一次等于把每次查询变成两次设备往返；
+      2. **异步 + 限频**（`console_bridge` 内每台仪器 1s 最多一次）：镜像是一次真实
+         设备读，放在工具返回路径上会把每次写操作拖慢一倍；
+      3. **绝不影响工具结果**：中控没起、超时、返回异常——全部静默。
+    """
+    kind = _MODEL_KIND.get(model_name)
+    if kind is None and model_name == "instruments":
+        resource = str(_CURRENT_ARGS.get().get("resource") or "")
+        try:
+            kind = next((key for key, value in _known_resources().items()
+                         if value == resource), None)
+        except Exception:
+            kind = None
+    if kind is None:
+        return
+    try:
+        from mcp_instruments.console_bridge import bridge
+
+        bridge.mirror(kind, actor=actor)
+    except Exception:                            # noqa: BLE001 镜像失败不关工具的事
+        pass
+
 _LAST_RESOLVED: dict[str, str] = {}  # kind -> 本次调用解析出的资源串（_DEVICE_LOCK 内更新）
 # 连接失败时由 _ks3458a 填的"可执行诊断"（82357B/驱动预检查），_call 挂到返回体 hint 上
 _LAST_DRIVER_HINT: dict[str, dict] = {}
@@ -293,6 +327,122 @@ def _audit_entry_tool(tool_name: str) -> str | None:
 #: 由 `device_tool.wrapper` / `_run_operation_by_name` 设置；`_call` 读取它做审计路由。
 _CURRENT_TOOL: "contextvars.ContextVar[str | None]" = contextvars.ContextVar(
     "instrument_current_tool", default=None)
+_CURRENT_ARGS: "contextvars.ContextVar[dict]" = contextvars.ContextVar(
+    "instrument_current_args", default={})
+
+
+def _request_actor() -> dict[str, str]:
+    """取得本次 MCP 调用的协调身份；绝不把共享 MCP 进程 PID 当成 agent。
+
+    优先使用调用方在 ``_meta`` / HTTP header 里显式带来的会话身份；没有时退到
+    MCP 连接身份（它只能区分连接，不能证明连接内只有一个工程会话），返回体的
+    ``label`` 会如实标明这一点。stdio 单客户端进程则使用进程级身份。
+    """
+    explicit = os.environ.get("INSTRUMENT_AGENT_ID") or os.environ.get("DSH_SESSION_ID") \
+        or os.environ.get("OPENCODE_SESSION_ID") or ""
+    actor: dict[str, str] = {"id": explicit, "label": "", "workspace": "", "session": explicit}
+    try:
+        from mcp.server.lowlevel.server import request_ctx
+
+        ctx = request_ctx.get()
+        meta = getattr(ctx, "meta", None)
+        if meta is not None:
+            data = meta.model_dump(by_alias=True, exclude_none=True) \
+                if hasattr(meta, "model_dump") else dict(meta)
+        else:
+            data = {}
+        supplied = (data.get("instrument_actor") or data.get("instrumentActor")
+                    or data.get("actor"))
+        if isinstance(supplied, dict) and supplied.get("id"):
+            actor.update({k: str(supplied.get(k) or "")
+                          for k in ("id", "label", "workspace", "session")})
+        elif supplied:
+            actor["id"] = actor["session"] = str(supplied)
+        session_id = (data.get("dsh_session_id") or data.get("dshSessionId")
+                      or data.get("opencode_session_id") or data.get("sessionId"))
+        if session_id:
+            # 请求级身份优先于进程级 env：共享 MCP 单例不能被全局环境变量混会话。
+            actor["id"] = actor["session"] = str(session_id)
+        actor["workspace"] = actor["workspace"] or str(
+            data.get("workspace") or data.get("cwd") or "")
+        request = getattr(ctx, "request", None)
+        headers = getattr(request, "headers", None)
+        if headers is not None:
+            header_actor = headers.get("x-instrument-actor")
+            if header_actor:
+                try:
+                    decoded = json.loads(header_actor)
+                except Exception:
+                    decoded = None
+                if isinstance(decoded, dict) and decoded.get("id"):
+                    actor.update({k: str(decoded.get(k) or "")
+                                  for k in ("id", "label", "workspace", "session")})
+                else:
+                    actor["id"] = actor["session"] = str(header_actor)
+            else:
+                header_session = (headers.get("x-dsh-session-id")
+                                  or headers.get("x-opencode-session-id"))
+                if header_session:
+                    # 与 _meta 同理，request header 覆盖进程级 env。
+                    actor["id"] = actor["session"] = str(header_session)
+        if not actor["id"]:
+            session = getattr(ctx, "session", None)
+            if session is not None:
+                actor["id"] = actor["session"] = f"mcp-connection:{id(session):x}"
+                actor["label"] = "未提供工程会话身份的 MCP 连接"
+    except Exception:
+        pass
+    if not actor["id"]:
+        actor["id"] = f"mcp-stdio:{os.getpid()}"
+        actor["label"] = "未提供工程会话身份的 stdio 客户端"
+    return actor
+
+
+def _bound_tool_args(fn, args, kwargs) -> dict:
+    try:
+        return dict(inspect.signature(fn).bind_partial(*args, **kwargs).arguments)
+    except Exception:
+        return dict(kwargs or {})
+
+
+def _console_prepare(model_name: str, tool_name: str | None, actor: dict) -> dict:
+    """统一 legacy/compact 的写前租约申请；由 ``_call`` 唯一调用。"""
+    kind = _MODEL_KIND.get(model_name)
+    args = _CURRENT_ARGS.get()
+    if not kind and model_name == "instruments" and tool_name in ("instr_query", "instr_write"):
+        # 通用 SCPI 也不能绕过公共占用：地址能映射回本机配置/缓存时按整机协调。
+        # 未纳管的新地址仍可工作，但返回 warning，不假装它已经纳入面板。
+        resource = str(args.get("resource") or "")
+        try:
+            known = _known_resources()
+            kind = next((key for key, value in known.items() if value == resource), None)
+        except Exception:
+            kind = None
+        if not kind:
+            return {"ok": True, "skipped": True, "resources": [], "lease_ids": [],
+                    "warning": "该通用 SCPI 地址尚未映射到中控仪器；跨 agent 占用不可见"}
+    if not kind or not tool_name:
+        return {"ok": True, "skipped": True, "resources": [], "lease_ids": []}
+    from mcp_instruments.console_bridge import bridge
+
+    return bridge.prepare_legacy(
+        kind, kind=kind, tool=tool_name, args=args,
+        risk=_risk_of_tool(tool_name) or "read_only", actor=actor)
+
+
+def _console_refusal(payload: dict, model_name: str, resource=None) -> str:
+    body = {"ok": False,
+            "error_type": payload.get("error_type") or "resource_busy",
+            "error": payload.get("error") or "仪器/通道租约校验失败",
+            "model": model_name, "sharing": payload}
+    if payload.get("hint"):
+        body["hint"] = payload["hint"]
+    if payload.get("details"):
+        body["details"] = payload["details"]
+    resolved = _out_res(model_name, resource)
+    if resolved:
+        body["resource"] = resolved
+    return json.dumps(body, ensure_ascii=False, default=str)
 
 
 def _call(model_name, connect_fn, fn, close_fn=None, resource=None,
@@ -322,6 +472,22 @@ def _call(model_name, connect_fn, fn, close_fn=None, resource=None,
                     model_name, _out_res(model_name, resource))
     tool_name = _CURRENT_TOOL.get()
     audited_tool = _audit_entry_tool(tool_name) if tool_name else None
+    actor = _request_actor()
+    try:
+        sharing = _console_prepare(model_name, tool_name, actor)
+    except Exception as exc:
+        risk = _risk_of_tool(tool_name) if tool_name else "read_only"
+        if risk and risk != "read_only":
+            _DEVICE_LOCK.release()
+            return _err("console_unavailable",
+                        f"中控写前仲裁失败：{type(exc).__name__}: {exc}；本次未连接/写入仪器。"
+                        "请恢复中控服务；确需回退旧行为可显式设 INSTRUMENT_CONSOLE=0。",
+                        model_name, _out_res(model_name, resource))
+        sharing = {"ok": True, "skipped": True, "resources": [], "lease_ids": [],
+                   "warning": f"工作集同步失败：{type(exc).__name__}: {exc}"}
+    if not sharing.get("ok"):
+        _DEVICE_LOCK.release()
+        return _console_refusal(sharing, model_name, resource)
     t_start = time.time()
     try:
         try:
@@ -347,12 +513,15 @@ def _call(model_name, connect_fn, fn, close_fn=None, resource=None,
         warns = _session_warnings(res, model_name)
 
         def finish(payload: str) -> str:
-            """把会话告警挂到返回体上（不改动原有字段，新增 warnings 为可选键）。"""
-            if not warns:
-                return payload
+            """附加会话告警与本调用的工作集/租约结果（旧字段保持不变）。"""
             try:
                 d = json.loads(payload)
-                d["warnings"] = list(d.get("warnings") or []) + warns
+                if warns:
+                    d["warnings"] = list(d.get("warnings") or []) + warns
+                if sharing and not sharing.get("skipped"):
+                    d["sharing"] = sharing
+                if sharing.get("warning"):
+                    d["warnings"] = list(d.get("warnings") or []) + [sharing["warning"]]
                 return json.dumps(d, ensure_ascii=False, default=str)
             except Exception:
                 return payload
@@ -370,9 +539,34 @@ def _call(model_name, connect_fn, fn, close_fn=None, resource=None,
                         ok=ok_flag, seconds=round(time.time() - t_start, 2))
                 except Exception:            # 审计失败绝不影响设备操作
                     pass
+                # **镜像到中控**（2026-11-09）：让"agent 改了仪器"立刻变成"面板上
+                # 看见了"。挂在 `audited()` 里而不是每个工具里，是因为这里是**所有
+                # 设备操作的唯一收口**（legacy 具名工具与 compact 的 `instr_call`
+                # 都走 `_call`）——改一处覆盖 68 个工具，且**不会漏**。
+                #
+                # 只镜像非 read_only：读操作本来就会刷新面板，再镜像一次等于把
+                # 每次查询都变成两次设备往返。
+                _mirror_console(model_name, actor=actor)
             return finish(payload)
 
         try:
+            lease_ids = list(sharing.get("lease_ids") or [])
+            resources = list(sharing.get("resources") or [])
+            if lease_ids and resources:
+                # fencing：连接期间租约可能已过期/被服务重启撤销，旧请求不得继续写。
+                try:
+                    from mcp_instruments.console_bridge import bridge
+                    checked = bridge.validate_legacy(
+                        sharing.get("instrument") or _MODEL_KIND.get(model_name) or "",
+                        resources, lease_ids, actor=actor)
+                except Exception as exc:
+                    return finish(_err(
+                        "console_unavailable",
+                        f"写前 fencing 校验失败：{type(exc).__name__}: {exc}；"
+                        "设备库函数尚未调用。请重新发起操作。",
+                        model_name, res))
+                if not checked.get("ok"):
+                    return finish(_console_refusal(checked, model_name, res))
             return audited(_ok(model_name, fn(dev), res))
         except ToolDiagnosis as e:
             # 诊断字段与错误一起返回：调用方一眼看到"为什么没读数 + 该改什么"
@@ -599,11 +793,13 @@ def device_tool(budget_s=None):
         async def wrapper(*args, **kwargs):
             _fix_stdout_once()
             token = _CURRENT_TOOL.set(fn.__name__)
+            args_token = _CURRENT_ARGS.set(_bound_tool_args(fn, args, kwargs))
             try:
                 return await _executor().run(functools.partial(fn, *args, **kwargs),
                                              budget_s, label=fn.__name__,
                                              args=args, kwargs=kwargs)
             finally:
+                _CURRENT_ARGS.reset(args_token)
                 _CURRENT_TOOL.reset(token)
         _preserve_signature(wrapper, fn)   # 保工具的入参 schema 不变
         if _PROFILE == "legacy":
@@ -682,10 +878,12 @@ async def _run_operation_by_name(tool_name: str, args: dict) -> str:
     op = get_registry().require(tool_name)
     _fix_stdout_once()
     token = _CURRENT_TOOL.set(op.tool_name)
+    args_token = _CURRENT_ARGS.set(dict(args))
     try:
         return await _executor().run(functools.partial(op.fn, **args), op.budget,
                                      label=op.tool_name, args=(), kwargs=args)
     finally:
+        _CURRENT_ARGS.reset(args_token)
         _CURRENT_TOOL.reset(token)
 
 
@@ -700,7 +898,13 @@ def _invoke_operation(tool_name: str, args: dict) -> str:
     from instrument_runtime import get_registry
 
     op = get_registry().require(tool_name)
-    return op.fn(**args)
+    token = _CURRENT_TOOL.set(op.tool_name)
+    args_token = _CURRENT_ARGS.set(dict(args))
+    try:
+        return op.fn(**args)
+    finally:
+        _CURRENT_ARGS.reset(args_token)
+        _CURRENT_TOOL.reset(token)
 
 
 async def _run_batch(plan_dict: dict) -> str:
@@ -1383,6 +1587,7 @@ def instr_write(resource: str, cmd: str, readback_cmd: str | None = None,
     _audit_scpi("instr_write", resource, cmd,
                 executed="unknown" if outcome.get("error_type") == "timeout" else True,
                 outcome=outcome)
+    _mirror_console("instruments", actor=_request_actor())
     return result
 
 

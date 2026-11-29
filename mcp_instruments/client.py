@@ -28,7 +28,8 @@ DEFAULT_URL = "http://127.0.0.1:8765/mcp"
 
 
 async def call_tool_async(tool: str, args: Optional[dict] = None, *,
-                          url: str = DEFAULT_URL) -> dict[str, Any]:
+                          url: str = DEFAULT_URL,
+                          headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
     """调一个 MCP 工具，返回 ``{server, tool, args, ok, text}``。
 
     ``ok`` 取自返回体 JSON 的 ``ok`` 字段；解析不出来时为 ``None``
@@ -38,7 +39,7 @@ async def call_tool_async(tool: str, args: Optional[dict] = None, *,
     from mcp.client.streamable_http import streamablehttp_client
 
     params = dict(args or {})
-    async with streamablehttp_client(url) as (read, write, _):
+    async with streamablehttp_client(url, headers=headers) as (read, write, _):
         async with ClientSession(read, write) as session:
             init = await session.initialize()
             result = await session.call_tool(tool, params)
@@ -57,9 +58,14 @@ async def call_tool_async(tool: str, args: Optional[dict] = None, *,
 
 
 def call_tool(tool: str, args: Optional[dict] = None, *,
-              url: str = DEFAULT_URL) -> dict[str, Any]:
-    """``call_tool_async`` 的同步封装（供脚本 / REPL 用）。"""
-    return asyncio.run(call_tool_async(tool, args, url=url))
+              url: str = DEFAULT_URL,
+              headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+    """``call_tool_async`` 的同步封装（供脚本 / REPL 用）。
+
+    ``headers`` 是每次连接的请求头；共享 MCP 单例的调用方可用它传递
+    ``x-dsh-session-id`` / ``x-opencode-session-id``，不要把会话身份塞进工具参数。
+    """
+    return asyncio.run(call_tool_async(tool, args, url=url, headers=headers))
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -68,8 +74,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("tool", help="MCP 工具名，如 instr_discover / sds_status")
     ap.add_argument("--args", default="{}", help="JSON 对象形式的工具参数")
     ap.add_argument("--url", default=DEFAULT_URL, help=f"MCP 端点（默认 {DEFAULT_URL}）")
+    ap.add_argument("--header", action="append", default=[],
+                    help="请求头，格式 Name: value；可重复（如 x-dsh-session-id: …）")
     a = ap.parse_args(argv)
-    r = call_tool(a.tool, json.loads(a.args), url=a.url)
+    headers = {}
+    for item in a.header:
+        name, sep, value = item.partition(":")
+        if not sep or not name.strip():
+            ap.error(f"--header 必须是 Name: value：{item!r}")
+        headers[name.strip()] = value.strip()
+    r = call_tool(a.tool, json.loads(a.args), url=a.url, headers=headers)
     print(f"# server={r['server']} tool={r['tool']} "
           f"args={json.dumps(r['args'], ensure_ascii=False)}")
     print(r["text"])

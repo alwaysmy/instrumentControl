@@ -1,0 +1,34 @@
+{
+  "id": "sdg",
+  "label": "Siglent SDG2122X",
+  "short": "SDG2122",
+  "klass": "signal_source_sdg",
+  "driver": "sdg",
+  "order": 50,
+  "enabled": true,
+  "resolver_kind": "sdg",
+  "note": "输出开关必须声明负载（HZ / 50）。",
+  "extra_fields": [
+    {
+      "key": "load",
+      "label": "负载",
+      "widget": "select",
+      "group": "ch1",
+      "read": {
+        "path": "ch1_output.LOAD",
+        "cast": "str"
+      },
+      "options": [
+        {
+          "value": "HZ",
+          "label": "HZ"
+        },
+        {
+          "value": "50",
+          "label": "50"
+        }
+      ],
+      "help": "面板写输出时作为 expect_load 传给安全门（只校验不设置）"
+    }
+  ]
+}

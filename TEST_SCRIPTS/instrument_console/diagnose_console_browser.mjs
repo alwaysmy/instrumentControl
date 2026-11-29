@@ -1,0 +1,14 @@
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const browser = await chromium.launch({ executablePath: process.env.EDGE_PATH || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', headless: true });
+const page = await browser.newPage();
+const actor = `diag-${Date.now()}`;
+page.on('response', async r => { if (r.url().includes('/api/')) { try { console.log('RESP', r.status(), r.url(), (await r.text()).slice(0, 500)); } catch {} } });
+page.on('request', r => { if (r.url().includes('/api/')) console.log('REQ', r.method(), r.url()); });
+await page.goto(`http://127.0.0.1:8766/ui/?actor=${actor}`, {waitUntil:'domcontentloaded'});
+await page.waitForTimeout(500);
+console.log('storage', await page.evaluate(() => ({...localStorage})));
+console.log('body', (await page.locator('body').innerText()).slice(0,1500));
+console.log('entries', await page.locator('.rail__entry').count());
+await browser.close();

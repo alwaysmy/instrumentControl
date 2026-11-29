@@ -1,0 +1,25 @@
+{
+  "name": "dsh-instrument-console",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Instrument console sidebar tab for DeepSeek Harness: a thin adapter over the machine-local instrument console service.",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md"
+  ]
+}

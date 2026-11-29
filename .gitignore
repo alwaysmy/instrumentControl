@@ -43,3 +43,7 @@ TEST_DATA/
 # MCP 单例服务的运行期状态（pid/addr/日志）：机器相关、每次重启即变，不入库。
 # 由 mcp_instruments/run_remote.ps1 自动管理（start 幂等、stop 清理）。
 mcp_instruments/run/
+
+# 仪器中控的运行期状态（pid/addr/日志），口径同上；由
+# instrument_console/run_console.ps1 管理。
+instrument_console/run/

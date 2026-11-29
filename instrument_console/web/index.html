@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>仪器中控</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app" class="console">
+  <header class="console__header">
+    <div class="brand">
+      <span class="brand__dot" id="health-dot"></span>
+      <span class="brand__name">仪器中控</span>
+      <span class="brand__mode" id="health-mode">—</span>
+    </div>
+    <div class="header__spacer"></div>
+    <div class="header__stats">
+      <span class="stat" title="人类改动尚未被 agent 确认">待同步 <b id="stat-pending">0</b></span>
+    </div>
+    <div class="header__actions">
+      <button class="btn" id="btn-refresh-all" title="重新读取工作集（R）">刷新</button>
+      <button class="btn btn--ghost" id="btn-context" title="查看待同步给 agent 的改动">同步</button>
+    </div>
+  </header>
+
+  <div class="console__body">
+    <nav class="rail" id="rail" aria-label="仪器列表"></nav>
+    <main class="panes" id="panes"></main>
+  </div>
+
+  <footer class="console__footer">
+    <div class="events" id="events" aria-live="polite"></div>
+  </footer>
+
+  <dialog class="dialog" id="dialog-context">
+    <form method="dialog" class="dialog__form">
+      <h2 class="dialog__title">注入 agent 的上下文</h2>
+      <p class="dialog__hint">这些改动会作为系统提示词提供给 agent。</p>
+      <pre class="dialog__pre" id="context-text"></pre>
+      <div class="dialog__actions">
+        <button class="btn" value="close">关闭</button>
+        <button class="btn btn--primary" value="ack" id="btn-ack">确认已同步</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

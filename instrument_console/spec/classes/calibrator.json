@@ -1,0 +1,50 @@
+{
+  "id": "calibrator",
+  "label": "校准器",
+  "description": "Emoe 校准器（**骨架**：编程手册未提供，仅发现 + `*IDN?` + 错误队列）。",
+  "groups": [
+    {
+      "id": "info",
+      "label": "识别",
+      "order": 10
+    }
+  ],
+  "fields": [
+    {
+      "key": "idn",
+      "label": "设备标识",
+      "widget": "readonly",
+      "group": "info",
+      "read": {
+        "path": "idn",
+        "cast": "str"
+      }
+    },
+    {
+      "key": "error",
+      "label": "错误队列",
+      "widget": "readonly",
+      "group": "info",
+      "read": {
+        "path": "error",
+        "cast": "str"
+      }
+    }
+  ],
+  "actions": [],
+  "poll": {
+    "enabled": false,
+    "interval_ms": 10000,
+    "priority": 10,
+    "fields": []
+  },
+  "context": {
+    "before": [],
+    "after": [],
+    "inject_human_changes": false,
+    "max_changes": 6
+  },
+  "required_ops": [
+    "status"
+  ]
+}

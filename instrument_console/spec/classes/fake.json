@@ -1,0 +1,170 @@
+{
+  "id": "fake",
+  "label": "模拟仪器",
+  "description": "内存假仪器：**离线**验证面板/轮询/上下文注入/MCP 桥接（不碰真实设备）。",
+  "sharing": {
+    "strategy": "coupled_channels",
+    "channel_arg": "ch",
+    "global_ops": ["acquire"],
+    "note": "离线验证分通道租约与整机耦合提示。"
+  },
+  "groups": [
+    {
+      "id": "output",
+      "label": "输出",
+      "order": 10
+    },
+    {
+      "id": "ch1",
+      "label": "CH1",
+      "order": 20
+    },
+    {
+      "id": "ch2",
+      "label": "CH2",
+      "order": 30
+    }
+  ],
+  "fields": [
+    {
+      "key": "ch1.enabled",
+      "label": "输出",
+      "widget": "switch",
+      "group": "output",
+      "read": {
+        "path": "output_on.0",
+        "cast": "bool"
+      },
+      "write": {
+        "op": "{self}.output",
+        "args": {
+          "ch": 1,
+          "on": "{{value}}",
+          "expect_mode": "{{output_mode}}"
+        },
+        "confirm": true
+      },
+      "dangerous": true
+    },
+    {
+      "key": "ch1.voltage_v",
+      "label": "设定电压",
+      "widget": "number",
+      "group": "ch1",
+      "read": {
+        "path": "set_voltage_v.0",
+        "cast": "float"
+      },
+      "write": {
+        "op": "{self}.set_voltage",
+        "args": {
+          "ch": 1,
+          "volts": "{{value}}"
+        }
+      },
+      "unit": "V",
+      "min": -60.0,
+      "max": 60.0,
+      "step": 0.01
+    },
+    {
+      "key": "ch1.measured_v",
+      "label": "实测电压",
+      "widget": "gauge",
+      "group": "ch1",
+      "read": {
+        "path": "measure_voltage_v.0",
+        "cast": "float"
+      },
+      "unit": "V"
+    },
+    {
+      "key": "ch2.enabled",
+      "label": "输出",
+      "widget": "switch",
+      "group": "output",
+      "read": {
+        "path": "output_on.1",
+        "cast": "bool"
+      },
+      "write": {
+        "op": "{self}.output",
+        "args": {
+          "ch": 2,
+          "on": "{{value}}",
+          "expect_mode": "{{output_mode}}"
+        },
+        "confirm": true
+      },
+      "dangerous": true
+    },
+    {
+      "key": "ch2.voltage_v",
+      "label": "设定电压",
+      "widget": "number",
+      "group": "ch2",
+      "read": {
+        "path": "set_voltage_v.1",
+        "cast": "float"
+      },
+      "write": {
+        "op": "{self}.set_voltage",
+        "args": {
+          "ch": 2,
+          "volts": "{{value}}"
+        }
+      },
+      "unit": "V",
+      "min": -60.0,
+      "max": 60.0,
+      "step": 0.01
+    },
+    {
+      "key": "ch2.measured_v",
+      "label": "实测电压",
+      "widget": "gauge",
+      "group": "ch2",
+      "read": {
+        "path": "measure_voltage_v.1",
+        "cast": "float"
+      },
+      "unit": "V"
+    }
+  ],
+  "actions": [
+    {
+      "id": "status",
+      "label": "刷新",
+      "op": "{self}.status"
+    },
+    {
+      "id": "screenshot",
+      "label": "模拟截图",
+      "op": "{self}.screenshot"
+    }
+  ],
+  "poll": {
+    "enabled": false,
+    "interval_ms": 500,
+    "priority": 0,
+    "fields": []
+  },
+  "context": {
+    "before": [
+      "ch1.enabled",
+      "ch1.voltage_v"
+    ],
+    "after": [
+      "ch1.enabled",
+      "ch1.voltage_v",
+      "ch1.measured_v"
+    ],
+    "inject_human_changes": true,
+    "max_changes": 12
+  },
+  "required_ops": [
+    "status",
+    "output",
+    "set_voltage"
+  ]
+}

@@ -629,6 +629,19 @@ mcp_instruments/console_bridge.py  MCP 适配层（代理 + 镜像）
 3. 调用前按 `context.before` 先读（如电源先读模式/电压/电流）；
 4. 调用后自动查询（同上第 1 条）。
 
+**工作集与占用（2026-11-16）**：
+- 默认 `describe(view="active")` 为空；只有本 actor 使用/关注的仪器，以及其他 actor
+  当前占用的仪器才显示。`available` 只是目录，不能把缓存全集自动上图。
+- `StateStore`（物理状态）、`SharingRegistry`（可见性/租约）、设备锁（即时 I/O）是三件
+  不同的事。写操作经 `prepare_legacy → connect → fencing → 设备库函数`；冲突/fencing
+  失败不得调用设备函数，仲裁传输失败对写操作 fail closed。
+- 资源只有 `instrument` 与 `channel:chN`。电源 NORM 可分通道，TRAC/SERI/PARA 耦合
+  CH1/CH2；示波器时基/触发/采集是整机，触发源未知时按整机，不能假定通道独立。
+- 租约过期只撤销控制授权，**不自动 reset/关输出**。actor 必须来自调用链；MCP 单例 PID
+  不是 agent 身份。DSH 全局 stdio 未带 session 时只能报告连接级回退身份。
+- 实例 `field_overrides` 只能改展示元数据，不能改 `read/write`；UI 不用教学段落解释
+  自身，必要的操作契约与错误 `hint` 保留。
+
 **不变量（破了会出真事故）**：
 - `core/` 只依赖标准库；`drivers/` 才 import 设备库（`verify_console_layering.py` 断言）。
 - **`allow_reuse_address = False`**：Windows 上 `SO_REUSEADDR` 允许双开，两个中控
@@ -654,6 +667,11 @@ python -m instrument_console.client describe                  # 脚本化调用
   pid 为准**。
 - 默认端口 **8766**（8765 已被 MCP streamable-http 占用）。
 - 轮询**默认关**：有的仪器被长轮询会进异常状态；它是便利功能，不是默认行为。
+- 轮询有**重要程度**（`poll.priority` 0~100，类规范里是数据不是 if-else）：
+  并发上限 `INSTRUMENT_CONSOLE_MAX_POLLERS`（默认 4），满员时低优先级**让位**
+  （`poll.evicted`），平手则拒绝新开并回当前排名；同轮到期的按优先级先刷。
+  准入在置位之前，没被接纳的仪器**一条设备命令都不发**。运行时改优先级用
+  `POST /api/poll {action:"configure", priority}`（越界回 400）。
 
 **验收套件**（全部离线，不碰仪器）：
 
@@ -662,9 +680,19 @@ python TEST_SCRIPTS/instrument_console/verify_console_spec.py      # 规范 + �
 python TEST_SCRIPTS/instrument_console/verify_console_http.py      # 路由 / 安全门 / SSE / 静态 UI
 python TEST_SCRIPTS/instrument_console/verify_console_bridge.py    # MCP 桥接 / 降级 / 镜像限频
 python TEST_SCRIPTS/instrument_console/verify_console_layering.py  # 分层边界（子进程 import）
+python TEST_SCRIPTS/instrument_console/verify_console_sharing.py   # 工作集 / 租约 / TTL / fencing
+python TEST_SCRIPTS/instrument_console/verify_console_mcp_sharing.py # MCP 写前仲裁与冲突零 I/O
+python TEST_SCRIPTS/instrument_console/verify_console_poll_priority.py # 轮询重要程度：准入/让位/排序
+python TEST_SCRIPTS/instrument_console/verify_console_contrast.py   # 主题对比度（WCAG + L* 层次）
 node   plugins/dsh-instrument-console/test/host.mjs                # DSH 插件 host
 node   plugins/dsh-instrument-console/test/client.mjs              # DSH 插件 client
+node   TEST_SCRIPTS/instrument_console/verify_opencode_plugin.mjs  # opencode 上下文钩子
+node   TEST_SCRIPTS/instrument_console/verify_console_panel.mjs    # 卡片 / 数值格式 / 占用展示
+node   TEST_SCRIPTS/instrument_console/verify_console_layout.mjs   # 无限拆分 / 拖放 / fuzz
 ```
 
-**已知待办**：真机回归（当前全部用 `fake` 驱动覆盖）／OpenChamber 适配／`emoe` 业务
-命令（手册未提供，只读）／把镜像接进 68 个 legacy MCP 工具。
+在线协调与真实浏览器验收另跑（不纳入离线批次）：`verify_console_live_workspace.py`、
+`verify_console_browser.mjs`；它们不写仪器输出，但会留下工作集/占用测试数据。
+
+**已知待办**：其余 8 台真机回归（受仪器上电/地址配置阻塞）／DSH 按 session 的真实身份
+挂载验证／`emoe` 业务命令（手册未提供，只读）。

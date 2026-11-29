@@ -64,12 +64,38 @@ MCP 注册（示例，路径按需替换）：
 > 权威源在 `skills/instrument-mcp/SKILL.md`，用 `python scripts/install_skills.py`
 > 分发到 AI 工具的 skill 根（见文末「Skill 分发」）。
 
+## 仪器中控（instrument_console）
+
+**一句话**：给每台仪器一个**控制面板**，给所有 agent 一个**共享的、自描述的中控**。
+agent 的每次调用都在同一个地方改变 UI 状态，人类在面板上的每次操作都进入 agent 上下文
+——因此不存在"两头维护"。
+
+```bash
+pwsh -File instrument_console/run_console.ps1 start    # 起服务（默认 127.0.0.1:8766）
+pwsh -File instrument_console/run_console.ps1 tray     # 挂系统托盘（方便核对是否在跑）
+python -m instrument_console.client describe           # 脚本化调用（agent 侧同一套 API）
+```
+
+- **面板**：浏览器打开 `http://127.0.0.1:8766/ui/`；DSH 里是右侧边栏的一个 tab
+  （插件内左侧竖 tab 切换仪器，可拆分显示）。
+- **接入一台新仪器 = 写一个 JSON**：`instrument_console/spec/instruments/<id>.json`
+  选一个类规范与一个驱动。**新增仪器不改 UI 代码**。
+- **状态是共享的**：所有 agent（MCP 客户端、DSH 插件、脚本）连的是同一个进程，看到
+  的是同一份状态。中控没起时 MCP 会降级到进程内嵌（设备操作照常，只是没有 UI）。
+- **可选轮询**：默认关；每台仪器可单独开（有的仪器被长轮询会进异常状态）。
+
+设计与取舍（含缺陷清单、决策记录、不变量）见
+[`docs/architecture/20261109-instrument-console.md`](docs/architecture/20261109-instrument-console.md)；
+运维口径见 `AGENTS.md` 第八章。
+
 ## 目录结构
 
 | 目录 | 说明 |
 |---|---|
 | `common/` | VISA 客户端 `VisaClient` + 统一发现 `find_device` + **地址解析 `resolve`**（`resolver.py`，不写死 IP） |
-| `mcp_instruments/` | MCP 服务器（`server.py`）+ 工具清单（`README.md`） |
+| `instrument_console/` | **仪器中控**：每台仪器一个控制面板 + 所有 agent 共享的一份状态（HTTP/SSE + 零构建 UI） |
+| `plugins/dsh-instrument-console/` | DSH 侧边栏插件（中控的适配层：代理 + 提示词注入 + 契约发现） |
+| `mcp_instruments/` | MCP 服务器（`server.py`）+ 工具清单（`README.md`）+ 中控桥接（`console_bridge.py`） |
 | `skills/` | **AI skill 的权威源**（`skills/<name>/SKILL.md`），由 `scripts/` 分发到各 AI 工具的 skill 根 |
 | `scripts/` | 部署脚本（`install_skills.py`：skill 安装/检查/卸载） |
 | `dh1766_control/` | 电源库（可 pip 安装；手册提取/命令速查/经验总结在 `docs/`） |

@@ -1,0 +1,101 @@
+{
+  "id": "signal_source_dg",
+  "label": "RIGOL 信号源",
+  "description": "RIGOL DG800 系列（`:APPL` 逗号模板）。开幅度/偏移或开输出前必须先开电压保护。",
+  "sharing": {
+    "strategy": "channels",
+    "channel_arg": "ch",
+    "global_ops": ["counter"],
+    "note": "两路波形与输出可分通道占用；频率计等整机功能需要整机租约。"
+  },
+  "groups": [
+    {
+      "id": "ch1", "label": "CH1", "order": 10, "kind": "card",
+      "title": "CH1", "subtitle": "电压保护联锁", "switch": "ch1.output", "accent": "ch1",
+      "rows": [
+        { "label": "波形", "fields": ["ch1.shape"] },
+        { "label": "频率", "fields": ["ch1.freq_hz"] }
+      ]
+    },
+    {
+      "id": "ch2", "label": "CH2", "order": 20, "kind": "card",
+      "title": "CH2", "subtitle": "电压保护联锁", "switch": "ch2.output", "accent": "ch2",
+      "rows": [
+        { "label": "波形", "fields": ["ch2.shape"] },
+        { "label": "频率", "fields": ["ch2.freq_hz"] }
+      ]
+    }
+  ],
+  "fields": [
+    {
+      "key": "ch1.output", "label": "输出", "widget": "switch", "group": "ch1",
+      "read": { "path": "ch1_output", "cast": null },
+      "write": { "op": "{self}.output", "args": { "ch": 1, "on": "{{value}}", "confirm": true }, "confirm": true },
+      "dangerous": true,
+      "short": "CH1 输出",
+      "help": "开输出前必须已有有效电压保护（库内联锁）"
+    },
+    {
+      "key": "ch1.shape", "label": "形状", "widget": "select", "group": "ch1",
+      "read": { "path": "ch1_wave.shape", "cast": "str" },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 1, "shape": "{{value}}" } },
+      "options": [
+        { "value": "SIN", "label": "SIN 正弦" },
+        { "value": "SQU", "label": "SQU 方波" },
+        { "value": "RAMP", "label": "RAMP 锯齿" },
+        { "value": "PULS", "label": "PULS 脉冲" },
+        { "value": "NOIS", "label": "NOIS 噪声" },
+        { "value": "DC", "label": "DC 直流" }
+      ],
+      "short": "CH1 形状"
+    },
+    {
+      "key": "ch1.freq_hz", "label": "频率", "widget": "number", "group": "ch1",
+      "read": { "path": "ch1_wave.freq", "cast": null },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 1, "freq": "{{value}}" } },
+      "unit": "Hz", "format": "si", "decimals": 6, "align": "right",
+      "short": "CH1 频率"
+    },
+
+    {
+      "key": "ch2.output", "label": "输出", "widget": "switch", "group": "ch2",
+      "read": { "path": "ch2_output", "cast": null },
+      "write": { "op": "{self}.output", "args": { "ch": 2, "on": "{{value}}", "confirm": true }, "confirm": true },
+      "dangerous": true,
+      "short": "CH2 输出"
+    },
+    {
+      "key": "ch2.shape", "label": "形状", "widget": "select", "group": "ch2",
+      "read": { "path": "ch2_wave.shape", "cast": "str" },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 2, "shape": "{{value}}" } },
+      "options": [
+        { "value": "SIN", "label": "SIN 正弦" },
+        { "value": "SQU", "label": "SQU 方波" },
+        { "value": "RAMP", "label": "RAMP 锯齿" },
+        { "value": "PULS", "label": "PULS 脉冲" },
+        { "value": "NOIS", "label": "NOIS 噪声" },
+        { "value": "DC", "label": "DC 直流" }
+      ],
+      "short": "CH2 形状"
+    },
+    {
+      "key": "ch2.freq_hz", "label": "频率", "widget": "number", "group": "ch2",
+      "read": { "path": "ch2_wave.freq", "cast": null },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 2, "freq": "{{value}}" } },
+      "unit": "Hz", "format": "si", "decimals": 6, "align": "right",
+      "short": "CH2 频率"
+    }
+  ],
+  "actions": [
+    { "id": "snapshot", "label": "全量快照", "op": "{self}.status" }
+  ],
+  "poll": { "enabled": false, "interval_ms": 2000,
+    "priority": 50, "fields": [] },
+  "context": {
+    "before": ["ch1.output"],
+    "after": ["ch1.output"],
+    "inject_human_changes": true,
+    "max_changes": 12
+  },
+  "required_ops": ["status", "set_wave", "output"]
+}

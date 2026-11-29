@@ -1,0 +1,53 @@
+{
+  "id": "dmm_3458a",
+  "label": "八位半万用表",
+  "description": "HP/Keysight 3458A（**非 SCPI**：`ID?` / `ERRSTR?` / `TARM SGL,1`）。",
+  "groups": [
+    {
+      "id": "measure", "label": "测量", "order": 10, "kind": "card",
+      "title": "读数", "subtitle": "8.5 位", "accent": "measure",
+      "rows": [
+        { "label": "", "fields": ["reading"], "emphasis": "strong" }
+      ]
+    },
+    {
+      "id": "config", "label": "配置", "order": 20, "kind": "card",
+      "title": "错误队列", "accent": "system",
+      "rows": [
+        { "label": "ERRSTR?", "fields": ["errstr"] }
+      ]
+    }
+  ],
+  "fields": [
+    {
+      "key": "reading", "label": "", "widget": "gauge", "group": "measure",
+      "read": { "path": "value", "cast": "float" },
+      "unit": "V", "decimals": 8, "align": "right", "span": "full",
+      "short": "读数"
+    },
+    {
+      "key": "errstr", "label": "", "widget": "readonly", "group": "config",
+      "read": { "path": "errstr", "cast": "str" },
+      "short": "错误队列",
+      "help": "3458A 没有 SYST:ERR?，ERRSTR? 是设备接受命令的唯一证据"
+    }
+  ],
+  "actions": [
+    { "id": "measure", "label": "单次读数", "op": "{self}.measure" },
+    { "id": "measure_avg", "label": "10 次平均", "op": "{self}.read_avg", "args": { "n": 10 } },
+    {
+      "id": "prepare", "label": "读前准备", "op": "{self}.prepare",
+      "help": "TRIG AUTO + END ALWAYS（HOLD 时读数永不出数）"
+    },
+    { "id": "status", "label": "刷新状态", "op": "{self}.status" }
+  ],
+  "poll": { "enabled": false, "interval_ms": 5000,
+    "priority": 30, "fields": ["reading"] },
+  "context": {
+    "before": [],
+    "after": ["reading"],
+    "inject_human_changes": true,
+    "max_changes": 12
+  },
+  "required_ops": ["status", "measure"]
+}

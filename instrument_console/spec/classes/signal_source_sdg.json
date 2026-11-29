@@ -1,0 +1,143 @@
+{
+  "id": "signal_source_sdg",
+  "label": "Siglent 信号源",
+  "description": "Siglent SDG2000X（`:BSWV` 键值对）。输出开关必须声明负载：HZ 高阻 / 50 欧。",
+  "sharing": {
+    "strategy": "channels",
+    "channel_arg": "ch",
+    "global_ops": ["counter"],
+    "note": "两路波形与输出可分通道占用；频率计等整机功能需要整机租约。"
+  },
+  "groups": [
+    {
+      "id": "ch1", "label": "CH1", "order": 10, "kind": "card",
+      "title": "CH1", "subtitle": "2 通道 · 双通道独立", "switch": "ch1.output", "accent": "ch1",
+      "rows": [
+        { "label": "波形", "fields": ["ch1.wvtp"] },
+        { "label": "参数", "fields": ["ch1.freq_hz", "ch1.amp_v"] },
+        { "label": "偏置", "fields": ["ch1.offset_v"] }
+      ]
+    },
+    {
+      "id": "ch2", "label": "CH2", "order": 20, "kind": "card",
+      "title": "CH2", "subtitle": "2 通道 · 双通道独立", "switch": "ch2.output", "accent": "ch2",
+      "rows": [
+        { "label": "波形", "fields": ["ch2.wvtp"] },
+        { "label": "参数", "fields": ["ch2.freq_hz", "ch2.amp_v"] },
+        { "label": "偏置", "fields": ["ch2.offset_v"] }
+      ]
+    }
+  ],
+  "fields": [
+    {
+      "key": "ch1.output", "label": "输出", "widget": "switch", "group": "ch1",
+      "read": { "path": "ch1_output", "cast": null },
+      "write": {
+        "op": "{self}.output",
+        "args": { "ch": 1, "on": "{{value}}", "expect_load": "{{load}}", "confirm": true },
+        "confirm": true
+      },
+      "dangerous": true,
+      "short": "CH1 输出",
+      "help": "开/关都要声明负载（expect_load 从实例字段 load 取）；50Ω 下实际幅度减半"
+    },
+    {
+      "key": "ch1.wvtp", "label": "波形", "widget": "select", "group": "ch1",
+      "read": { "path": "ch1_basic_wave.WVTP", "cast": "str" },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 1, "wvtp": "{{value}}" } },
+      "options": [
+        { "value": "SINE", "label": "SINE 正弦" },
+        { "value": "SQUARE", "label": "SQUARE 方波" },
+        { "value": "RAMP", "label": "RAMP 锯齿" },
+        { "value": "PULSE", "label": "PULSE 脉冲" },
+        { "value": "NOISE", "label": "NOISE 噪声" },
+        { "value": "DC", "label": "DC 直流" },
+        { "value": "ARB", "label": "ARB 任意波" }
+      ],
+      "short": "CH1 波形"
+    },
+    {
+      "key": "ch1.freq_hz", "label": "频率", "widget": "number", "group": "ch1",
+      "read": { "path": "ch1_basic_wave.FRQ", "cast": null },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 1, "freq_hz": "{{value}}" } },
+      "unit": "Hz", "format": "si", "decimals": 6, "align": "right",
+      "short": "CH1 频率"
+    },
+    {
+      "key": "ch1.amp_v", "label": "幅度", "widget": "number", "group": "ch1",
+      "read": { "path": "ch1_basic_wave.AMP", "cast": null },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 1, "amp_v": "{{value}}" } },
+      "unit": "Vpp", "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH1 幅度"
+    },
+    {
+      "key": "ch1.offset_v", "label": "偏置", "widget": "number", "group": "ch1",
+      "read": { "path": "ch1_basic_wave.OFST", "cast": null },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 1, "offset_v": "{{value}}" } },
+      "unit": "V", "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH1 偏置"
+    },
+
+    {
+      "key": "ch2.output", "label": "输出", "widget": "switch", "group": "ch2",
+      "read": { "path": "ch2_output", "cast": null },
+      "write": {
+        "op": "{self}.output",
+        "args": { "ch": 2, "on": "{{value}}", "expect_load": "{{load}}", "confirm": true },
+        "confirm": true
+      },
+      "dangerous": true,
+      "short": "CH2 输出"
+    },
+    {
+      "key": "ch2.wvtp", "label": "波形", "widget": "select", "group": "ch2",
+      "read": { "path": "ch2_basic_wave.WVTP", "cast": "str" },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 2, "wvtp": "{{value}}" } },
+      "options": [
+        { "value": "SINE", "label": "SINE 正弦" },
+        { "value": "SQUARE", "label": "SQUARE 方波" },
+        { "value": "RAMP", "label": "RAMP 锯齿" },
+        { "value": "PULSE", "label": "PULSE 脉冲" },
+        { "value": "NOISE", "label": "NOISE 噪声" },
+        { "value": "DC", "label": "DC 直流" },
+        { "value": "ARB", "label": "ARB 任意波" }
+      ],
+      "short": "CH2 波形"
+    },
+    {
+      "key": "ch2.freq_hz", "label": "频率", "widget": "number", "group": "ch2",
+      "read": { "path": "ch2_basic_wave.FRQ", "cast": null },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 2, "freq_hz": "{{value}}" } },
+      "unit": "Hz", "format": "si", "decimals": 6, "align": "right",
+      "short": "CH2 频率"
+    },
+    {
+      "key": "ch2.amp_v", "label": "幅度", "widget": "number", "group": "ch2",
+      "read": { "path": "ch2_basic_wave.AMP", "cast": null },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 2, "amp_v": "{{value}}" } },
+      "unit": "Vpp", "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH2 幅度"
+    },
+    {
+      "key": "ch2.offset_v", "label": "偏置", "widget": "number", "group": "ch2",
+      "read": { "path": "ch2_basic_wave.OFST", "cast": null },
+      "write": { "op": "{self}.set_wave", "args": { "ch": 2, "offset_v": "{{value}}" } },
+      "unit": "V", "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH2 偏置"
+    }
+  ],
+  "actions": [
+    { "id": "snapshot", "label": "全量快照", "op": "{self}.snapshot" },
+    { "id": "counter", "label": "频率计开", "op": "{self}.counter", "args": { "on": true } },
+    { "id": "counter_off", "label": "频率计关", "op": "{self}.counter", "args": { "on": false } }
+  ],
+  "poll": { "enabled": false, "interval_ms": 2000,
+    "priority": 50, "fields": [] },
+  "context": {
+    "before": ["ch1.output", "ch1.freq_hz", "ch1.amp_v"],
+    "after": ["ch1.output", "ch1.freq_hz", "ch1.amp_v"],
+    "inject_human_changes": true,
+    "max_changes": 12
+  },
+  "required_ops": ["status", "set_wave", "output"]
+}

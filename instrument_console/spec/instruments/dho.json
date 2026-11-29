@@ -1,0 +1,11 @@
+{
+  "id": "dho",
+  "label": "RIGOL DHO924S",
+  "short": "DHO924",
+  "klass": "scope_rigol",
+  "driver": "dho",
+  "order": 40,
+  "enabled": true,
+  "resolver_kind": "dho",
+  "note": "命令集与 MHO 97% 重合（共享 rigol_scope 内核）。"
+}

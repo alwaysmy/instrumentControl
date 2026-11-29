@@ -1,0 +1,498 @@
+{
+  "id": "power",
+  "label": "可编程电源",
+  "description": "DH1766 系列三路可编程直流电源。开输出前先看模式与带电状态。",
+  "sharing": {
+    "strategy": "channels",
+    "channel_arg": "ch",
+    "global_ops": ["set_mode"],
+    "note": "NORM 下可按通道分派给不同工程；切换输出拓扑需要整机租约。",
+    "couplings": [
+      {
+        "when": { "output_mode": ["TRAC", "SERI", "PARA"] },
+        "channels": [["ch1", "ch2"]],
+        "note": "TRAC/SERI/PARA 下 CH1/CH2 电气耦合，必须一起占用；拓扑未知时也按耦合处理。"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "mode",
+      "label": "输出模式",
+      "order": 10,
+      "kind": "card",
+      "title": "输出模式",
+      "subtitle": "继电器联动，切换前必须输出全关",
+      "accent": "system",
+      "rows": [
+        {
+          "label": "拓扑",
+          "fields": ["output_mode"]
+        }
+      ]
+    },
+    {
+      "id": "ch1",
+      "label": "CH1",
+      "order": 20,
+      "kind": "card",
+      "title": "CH1",
+      "subtitle": "0–32 V · 0–5 A",
+      "switch": "ch1.enabled",
+      "accent": "ch1",
+      "rows": [
+        {
+          "label": "设定",
+          "fields": ["ch1.voltage_v", "ch1.current_a"]
+        },
+        {
+          "label": "保护",
+          "fields": ["ch1.ovp_v", "ch1.ocp_a"]
+        },
+        {
+          "label": "回读",
+          "fields": ["ch1.measured_v", "ch1.measured_a"],
+          "emphasis": "strong"
+        }
+      ]
+    },
+    {
+      "id": "ch2",
+      "label": "CH2",
+      "order": 30,
+      "kind": "card",
+      "title": "CH2",
+      "subtitle": "0–32 V · 0–5 A",
+      "switch": "ch2.enabled",
+      "accent": "ch2",
+      "rows": [
+        {
+          "label": "设定",
+          "fields": ["ch2.voltage_v", "ch2.current_a"]
+        },
+        {
+          "label": "保护",
+          "fields": ["ch2.ovp_v", "ch2.ocp_a"]
+        },
+        {
+          "label": "回读",
+          "fields": ["ch2.measured_v", "ch2.measured_a"],
+          "emphasis": "strong"
+        }
+      ]
+    },
+    {
+      "id": "ch3",
+      "label": "CH3",
+      "order": 40,
+      "kind": "card",
+      "title": "CH3",
+      "subtitle": "0–6 V · 0–5 A",
+      "switch": "ch3.enabled",
+      "accent": "ch3",
+      "rows": [
+        {
+          "label": "设定",
+          "fields": ["ch3.voltage_v", "ch3.current_a"]
+        },
+        {
+          "label": "保护",
+          "fields": ["ch3.ovp_v", "ch3.ocp_a"]
+        },
+        {
+          "label": "回读",
+          "fields": ["ch3.measured_v", "ch3.measured_a"],
+          "emphasis": "strong"
+        }
+      ]
+    },
+    {
+      "id": "topology_trac",
+      "label": "跟踪模式",
+      "order": 50,
+      "kind": "banner",
+      "accent": "warn",
+      "title": "跟踪（TRAC）",
+      "description": "CH2 = −CH1 · CH3 独立",
+      "when": {
+        "output_mode": ["TRAC"]
+      }
+    },
+    {
+      "id": "topology_seri",
+      "label": "串联模式",
+      "order": 51,
+      "kind": "banner",
+      "accent": "warn",
+      "title": "串联（SERI）",
+      "description": "CH1 − → CH2 + · 64 V · 同一电流 · CH1 设定",
+      "when": {
+        "output_mode": ["SERI"]
+      }
+    },
+    {
+      "id": "topology_para",
+      "label": "并联模式",
+      "order": 52,
+      "kind": "banner",
+      "accent": "warn",
+      "title": "并联（PARA）",
+      "description": "CH1 ∥ CH2 · 同一电压 · 合计 10 A · 设定一致",
+      "when": {
+        "output_mode": ["PARA"]
+      }
+    }
+  ],
+  "fields": [
+    {
+      "key": "output_mode",
+      "label": "输出模式",
+      "widget": "select",
+      "group": "mode",
+      "read": { "path": "output_mode", "cast": "str" },
+      "write": {
+        "op": "{self}.set_mode",
+        "args": { "mode": "{{value}}" }
+      },
+      "options": [
+        { "value": "NORM", "label": "NORM 独立三路" },
+        { "value": "TRAC", "label": "TRAC 跟踪" },
+        { "value": "SERI", "label": "SERI 串联" },
+        { "value": "PARA", "label": "PARA 并联" }
+      ],
+      "dangerous": true,
+      "short": "输出模式",
+      "help": "切换拓扑会改变三根接线柱的电气关系，库内强制要求输出全关"
+    },
+    {
+      "key": "ch1.enabled",
+      "label": "输出",
+      "widget": "switch",
+      "group": "ch1",
+      "read": { "path": "output_on.0", "cast": "bool" },
+      "write": {
+        "op": "{self}.output",
+        "args": { "ch": 1, "on": "{{value}}", "expect_mode": "{{output_mode}}" },
+        "confirm": true
+      },
+      "dangerous": true,
+      "short": "CH1 输出",
+      "help": "开/关都要声明当前拓扑（expect_mode 从快照取），拓扑不符会被拒绝"
+    },
+    {
+      "key": "ch1.voltage_v",
+      "label": "电压",
+      "widget": "number",
+      "group": "ch1",
+      "read": { "path": "set_voltage_v.0", "cast": "float" },
+      "write": { "op": "{self}.set_voltage", "args": { "ch": 1, "volts": "{{value}}" } },
+      "unit": "V",
+      "min": -32.0,
+      "max": 32.0,
+      "step": 0.001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH1 设定电压"
+    },
+    {
+      "key": "ch1.current_a",
+      "label": "电流",
+      "widget": "number",
+      "group": "ch1",
+      "read": { "path": "set_current_a.0", "cast": "float" },
+      "write": { "op": "{self}.set_current", "args": { "ch": 1, "amps": "{{value}}" } },
+      "unit": "A",
+      "min": 0.0,
+      "max": 5.0,
+      "step": 0.0001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH1 设定电流"
+    },
+    {
+      "key": "ch1.ovp_v",
+      "label": "过压",
+      "widget": "number",
+      "group": "ch1",
+      "read": { "path": "ovp_v.0", "cast": "float" },
+      "write": { "op": "{self}.set_ovp", "args": { "ch": 1, "volts": "{{value}}" } },
+      "unit": "V",
+      "min": 0.0,
+      "max": 33.0,
+      "step": 0.001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH1 过压保护"
+    },
+    {
+      "key": "ch1.ocp_a",
+      "label": "过流",
+      "widget": "number",
+      "group": "ch1",
+      "read": { "path": "ocp_a.0", "cast": "float" },
+      "write": { "op": "{self}.set_ocp", "args": { "ch": 1, "amps": "{{value}}" } },
+      "unit": "A",
+      "min": 0.0,
+      "max": 5.5,
+      "step": 0.0001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH1 过流保护"
+    },
+    {
+      "key": "ch1.measured_v",
+      "label": "电压",
+      "widget": "readonly",
+      "group": "ch1",
+      "read": { "path": "measure_voltage_v.0", "cast": "float" },
+      "unit": "V",
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH1 实测电压"
+    },
+    {
+      "key": "ch1.measured_a",
+      "label": "电流",
+      "widget": "readonly",
+      "group": "ch1",
+      "read": { "path": "measure_current_a.0", "cast": "float" },
+      "unit": "A",
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH1 实测电流"
+    },
+    {
+      "key": "ch2.enabled",
+      "label": "输出",
+      "widget": "switch",
+      "group": "ch2",
+      "read": { "path": "output_on.1", "cast": "bool" },
+      "write": {
+        "op": "{self}.output",
+        "args": { "ch": 2, "on": "{{value}}", "expect_mode": "{{output_mode}}" },
+        "confirm": true
+      },
+      "dangerous": true,
+      "short": "CH2 输出",
+      "help": "开/关都要声明当前拓扑（expect_mode 从快照取），拓扑不符会被拒绝"
+    },
+    {
+      "key": "ch2.voltage_v",
+      "label": "电压",
+      "widget": "number",
+      "group": "ch2",
+      "read": { "path": "set_voltage_v.1", "cast": "float" },
+      "write": { "op": "{self}.set_voltage", "args": { "ch": 2, "volts": "{{value}}" } },
+      "unit": "V",
+      "min": -32.0,
+      "max": 32.0,
+      "step": 0.001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH2 设定电压"
+    },
+    {
+      "key": "ch2.current_a",
+      "label": "电流",
+      "widget": "number",
+      "group": "ch2",
+      "read": { "path": "set_current_a.1", "cast": "float" },
+      "write": { "op": "{self}.set_current", "args": { "ch": 2, "amps": "{{value}}" } },
+      "unit": "A",
+      "min": 0.0,
+      "max": 5.0,
+      "step": 0.0001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH2 设定电流"
+    },
+    {
+      "key": "ch2.ovp_v",
+      "label": "过压",
+      "widget": "number",
+      "group": "ch2",
+      "read": { "path": "ovp_v.1", "cast": "float" },
+      "write": { "op": "{self}.set_ovp", "args": { "ch": 2, "volts": "{{value}}" } },
+      "unit": "V",
+      "min": 0.0,
+      "max": 33.0,
+      "step": 0.001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH2 过压保护"
+    },
+    {
+      "key": "ch2.ocp_a",
+      "label": "过流",
+      "widget": "number",
+      "group": "ch2",
+      "read": { "path": "ocp_a.1", "cast": "float" },
+      "write": { "op": "{self}.set_ocp", "args": { "ch": 2, "amps": "{{value}}" } },
+      "unit": "A",
+      "min": 0.0,
+      "max": 5.5,
+      "step": 0.0001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH2 过流保护"
+    },
+    {
+      "key": "ch2.measured_v",
+      "label": "电压",
+      "widget": "readonly",
+      "group": "ch2",
+      "read": { "path": "measure_voltage_v.1", "cast": "float" },
+      "unit": "V",
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH2 实测电压"
+    },
+    {
+      "key": "ch2.measured_a",
+      "label": "电流",
+      "widget": "readonly",
+      "group": "ch2",
+      "read": { "path": "measure_current_a.1", "cast": "float" },
+      "unit": "A",
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH2 实测电流"
+    },
+    {
+      "key": "ch3.enabled",
+      "label": "输出",
+      "widget": "switch",
+      "group": "ch3",
+      "read": { "path": "output_on.2", "cast": "bool" },
+      "write": {
+        "op": "{self}.output",
+        "args": { "ch": 3, "on": "{{value}}", "expect_mode": "{{output_mode}}" },
+        "confirm": true
+      },
+      "dangerous": true,
+      "short": "CH3 输出",
+      "help": "开/关都要声明当前拓扑（expect_mode 从快照取），拓扑不符会被拒绝"
+    },
+    {
+      "key": "ch3.voltage_v",
+      "label": "电压",
+      "widget": "number",
+      "group": "ch3",
+      "read": { "path": "set_voltage_v.2", "cast": "float" },
+      "write": { "op": "{self}.set_voltage", "args": { "ch": 3, "volts": "{{value}}" } },
+      "unit": "V",
+      "min": -6.0,
+      "max": 6.0,
+      "step": 0.001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH3 设定电压"
+    },
+    {
+      "key": "ch3.current_a",
+      "label": "电流",
+      "widget": "number",
+      "group": "ch3",
+      "read": { "path": "set_current_a.2", "cast": "float" },
+      "write": { "op": "{self}.set_current", "args": { "ch": 3, "amps": "{{value}}" } },
+      "unit": "A",
+      "min": 0.0,
+      "max": 5.0,
+      "step": 0.0001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH3 设定电流"
+    },
+    {
+      "key": "ch3.ovp_v",
+      "label": "过压",
+      "widget": "number",
+      "group": "ch3",
+      "read": { "path": "ovp_v.2", "cast": "float" },
+      "write": { "op": "{self}.set_ovp", "args": { "ch": 3, "volts": "{{value}}" } },
+      "unit": "V",
+      "min": 0.0,
+      "max": 7.0,
+      "step": 0.001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH3 过压保护"
+    },
+    {
+      "key": "ch3.ocp_a",
+      "label": "过流",
+      "widget": "number",
+      "group": "ch3",
+      "read": { "path": "ocp_a.2", "cast": "float" },
+      "write": { "op": "{self}.set_ocp", "args": { "ch": 3, "amps": "{{value}}" } },
+      "unit": "A",
+      "min": 0.0,
+      "max": 5.5,
+      "step": 0.0001,
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH3 过流保护"
+    },
+    {
+      "key": "ch3.measured_v",
+      "label": "电压",
+      "widget": "readonly",
+      "group": "ch3",
+      "read": { "path": "measure_voltage_v.2", "cast": "float" },
+      "unit": "V",
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH3 实测电压"
+    },
+    {
+      "key": "ch3.measured_a",
+      "label": "电流",
+      "widget": "readonly",
+      "group": "ch3",
+      "read": { "path": "measure_current_a.2", "cast": "float" },
+      "unit": "A",
+      "format": "fixed", "decimals": 4,
+      "align": "right",
+      "short": "CH3 实测电流"
+    }
+  ],
+  "actions": [
+    {
+      "id": "check",
+      "label": "上电安全检查",
+      "op": "{self}.check",
+      "help": "模式 / 带电 / 保护值 / QUES 告警",
+      "dangerous": false
+    },
+    {
+      "id": "measure",
+      "label": "刷新测量值",
+      "op": "{self}.measure"
+    }
+  ],
+  "poll": {
+    "enabled": false,
+    "interval_ms": 2000,
+    "priority": 80,
+    "fields": [
+      "ch1.measured_v",
+      "ch1.measured_a",
+      "ch2.measured_v",
+      "ch2.measured_a",
+      "output_mode"
+    ]
+  },
+  "context": {
+    "before": ["output_mode", "ch1.enabled", "ch1.voltage_v", "ch1.current_a"],
+    "after": [
+      "output_mode",
+      "ch1.enabled",
+      "ch1.voltage_v",
+      "ch1.current_a",
+      "ch1.measured_v"
+    ],
+    "inject_human_changes": true,
+    "max_changes": 12
+  },
+  "required_ops": ["status", "check", "output", "set_mode"]
+}

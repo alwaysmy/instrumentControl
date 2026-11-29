@@ -1,0 +1,11 @@
+{
+  "id": "mho",
+  "label": "RIGOL MHO984D",
+  "short": "MHO984",
+  "klass": "scope_rigol",
+  "driver": "mho",
+  "order": 30,
+  "enabled": true,
+  "resolver_kind": "mho",
+  "note": "屏幕中心 = −offset；偏置量程随档位变。"
+}

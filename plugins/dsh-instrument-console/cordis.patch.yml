@@ -1,0 +1,14 @@
+# DSH bundle patch —— 把本插件插入 Web 组合的 Loader 条目。
+#
+# `insert` 是**热加载**的：`patchReload: live` 使 cordis 在文件变化时
+# 卸载/重装条目，浏览器侧经 HMR 拿到新的 client bundle（**不需要重启 DSH**）。
+#
+# `inject` 必须与 lib/index.js 导出的 `inject` 逐字一致——不一致时 Loader 会
+# 先按这里的顺序等依赖，插件里的 `inject` 再等一次，结果是启动慢一拍而错误信息
+# 指向另一处（这类"看起来像依赖没就绪"的故障很难查）。
+- insert:
+    - id: instrument-console
+      name: 'dsh-instrument-console'
+      inject:
+        - webServer
+        - systemPrompt

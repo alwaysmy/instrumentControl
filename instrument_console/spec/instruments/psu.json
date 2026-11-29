@@ -1,0 +1,25 @@
+{
+  "id": "psu",
+  "label": "DH1766 三路电源",
+  "short": "DH1766",
+  "klass": "power",
+  "driver": "psu",
+  "order": 10,
+  "enabled": true,
+  "resolver_kind": "psu",
+  "note": "现场模式与带电状态会变；动电源前先看 psu.check 的 warnings。",
+  "poll": {
+    "enabled": false,
+    "interval_ms": 2000,
+    "fields": [
+      "ch1.measured_v",
+      "output_mode"
+    ],
+    "idle_stop_ms": 60000
+  },
+  "labels": {
+    "ch1.enabled": "CH1 输出",
+    "ch2.enabled": "CH2 输出",
+    "ch3.enabled": "CH3 输出"
+  }
+}

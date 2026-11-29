@@ -1,0 +1,10 @@
+{
+  "id": "dmm",
+  "label": "Keysight 34465A",
+  "short": "34465A",
+  "klass": "dmm",
+  "driver": "dmm3446x",
+  "order": 70,
+  "enabled": true,
+  "resolver_kind": "dmm"
+}

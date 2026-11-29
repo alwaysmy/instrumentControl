@@ -1,0 +1,11 @@
+{
+  "id": "ks3458a",
+  "label": "HP/Keysight 3458A",
+  "short": "3458A",
+  "klass": "dmm_3458a",
+  "driver": "dmm3458a",
+  "order": 80,
+  "enabled": true,
+  "resolver_kind": "ks3458a",
+  "note": "非 SCPI；默认走进程外 worker（INSTRUMENT_KS3458A_WORKER=0 回退进程内）。"
+}

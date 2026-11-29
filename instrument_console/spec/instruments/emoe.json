@@ -1,0 +1,11 @@
+{
+  "id": "emoe",
+  "label": "Emoe 校准器",
+  "short": "Emoe",
+  "klass": "calibrator",
+  "driver": "emoe",
+  "order": 90,
+  "enabled": true,
+  "resolver_kind": "emoe",
+  "note": "编程手册未提供，业务命令严禁猜测；面板只读。"
+}

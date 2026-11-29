@@ -1,0 +1,302 @@
+{
+  "id": "scope_sds",
+  "label": "Siglent 示波器",
+  "description": "Siglent SDS800X HD 系列。测量值超屏会被钳制，判削顶请截图。",
+  "sharing": {
+    "strategy": "coupled_channels",
+    "channel_arg": "ch",
+    "global_ops": ["timebase", "trigger", "acquire", "auto_scale", "autoset", "run", "stop", "single"],
+    "dependency_field": "trigger.source",
+    "dependency_values": {
+      "ch1": ["C1", "CH1", "CHAN1", 1],
+      "ch2": ["C2", "CH2", "CHAN2", 2],
+      "ch3": ["C3", "CH3", "CHAN3", 3],
+      "ch4": ["C4", "CH4", "CHAN4", 4]
+    },
+    "note": "垂直通道可分别登记；时基、触发与采集是整机共享。其它通道有租约时，先核对触发源与工程连线，不要假设通道测量互不影响。"
+  },
+  "groups": [
+    {
+      "id": "ch1", "label": "CH1", "order": 10, "kind": "card",
+      "title": "CH1", "subtitle": "垂直 8 格", "accent": "ch1",
+      "rows": [
+        { "label": "垂直", "fields": ["ch1.scale_v_div", "ch1.offset_v"] },
+        { "label": "输入", "fields": ["ch1.coupling", "ch1.attenuation_x"] }
+      ]
+    },
+    {
+      "id": "ch2", "label": "CH2", "order": 20, "kind": "card",
+      "title": "CH2", "subtitle": "垂直 8 格", "accent": "ch2",
+      "rows": [
+        { "label": "垂直", "fields": ["ch2.scale_v_div", "ch2.offset_v"] },
+        { "label": "输入", "fields": ["ch2.coupling", "ch2.attenuation_x"] }
+      ]
+    },
+    {
+      "id": "ch3", "label": "CH3", "order": 30, "kind": "card",
+      "title": "CH3", "subtitle": "垂直 8 格", "accent": "ch3",
+      "rows": [
+        { "label": "垂直", "fields": ["ch3.scale_v_div", "ch3.offset_v"] },
+        { "label": "输入", "fields": ["ch3.coupling", "ch3.attenuation_x"] }
+      ]
+    },
+    {
+      "id": "ch4", "label": "CH4", "order": 40, "kind": "card",
+      "title": "CH4", "subtitle": "垂直 8 格", "accent": "ch4",
+      "rows": [
+        { "label": "垂直", "fields": ["ch4.scale_v_div", "ch4.offset_v"] },
+        { "label": "输入", "fields": ["ch4.coupling", "ch4.attenuation_x"] }
+      ]
+    },
+    {
+      "id": "timebase", "label": "时基", "order": 50, "kind": "card",
+      "title": "时基", "accent": "system",
+      "rows": [
+        { "label": "水平", "fields": ["timebase.scale_s_div", "timebase.offset_s"] }
+      ]
+    },
+    {
+      "id": "trigger", "label": "触发", "order": 60, "kind": "card",
+      "title": "触发", "accent": "trigger",
+      "rows": [
+        { "label": "源", "fields": ["trigger.mode", "trigger.source"] },
+        { "label": "电平", "fields": ["trigger.level_v"] }
+      ]
+    },
+    {
+      "id": "acquire", "label": "采集", "order": 70, "kind": "card",
+      "title": "采集", "accent": "system",
+      "rows": [
+        { "label": "参数", "fields": ["acquire.depth", "acquire.sample_rate_hz"], "emphasis": "strong" }
+      ]
+    }
+  ],
+  "fields": [
+    {
+      "key": "ch1.scale_v_div", "label": "档位", "widget": "number", "group": "ch1",
+      "read": { "path": "channels.ch1.scale_v_div", "cast": "float" },
+      "write": { "op": "{self}.channel", "args": { "ch": 1, "scale": "{{value}}" } },
+      "unit": "V/div", "min": 0.0005, "max": 10.0, "step": 0.0005,
+      "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH1 档位",
+      "help": "改档位会等比缩放偏置 → 面板按 scale→offset 顺序写并一起回读"
+    },
+    {
+      "key": "ch1.offset_v", "label": "偏置", "widget": "number", "group": "ch1",
+      "read": { "path": "channels.ch1.offset_v", "cast": "float" },
+      "write": { "op": "{self}.channel", "args": { "ch": 1, "offset": "{{value}}" } },
+      "unit": "V", "min": -100.0, "max": 100.0, "step": 0.01,
+      "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH1 偏置",
+      "help": "屏幕中心电压 = −offset（不是 +offset）"
+    },
+    {
+      "key": "ch1.coupling", "label": "耦合", "widget": "select", "group": "ch1",
+      "read": { "path": "channels.ch1.coupling", "cast": "str" },
+      "write": { "op": "{self}.channel", "args": { "ch": 1, "coupling": "{{value}}" } },
+      "options": [
+        { "value": "DC", "label": "DC" },
+        { "value": "AC", "label": "AC" },
+        { "value": "GND", "label": "GND" }
+      ],
+      "short": "CH1 耦合"
+    },
+    {
+      "key": "ch1.attenuation_x", "label": "探头比", "widget": "readonly", "group": "ch1",
+      "read": { "path": "channels.ch1.attenuation_x", "cast": "float" },
+      "unit": "×", "format": "fixed", "decimals": 0, "align": "right",
+      "short": "CH1 探头比"
+    },
+
+    {
+      "key": "ch2.scale_v_div", "label": "档位", "widget": "number", "group": "ch2",
+      "read": { "path": "channels.ch2.scale_v_div", "cast": "float" },
+      "write": { "op": "{self}.channel", "args": { "ch": 2, "scale": "{{value}}" } },
+      "unit": "V/div", "min": 0.0005, "max": 10.0, "step": 0.0005,
+      "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH2 档位"
+    },
+    {
+      "key": "ch2.offset_v", "label": "偏置", "widget": "number", "group": "ch2",
+      "read": { "path": "channels.ch2.offset_v", "cast": "float" },
+      "write": { "op": "{self}.channel", "args": { "ch": 2, "offset": "{{value}}" } },
+      "unit": "V", "min": -100.0, "max": 100.0, "step": 0.01,
+      "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH2 偏置"
+    },
+    {
+      "key": "ch2.coupling", "label": "耦合", "widget": "select", "group": "ch2",
+      "read": { "path": "channels.ch2.coupling", "cast": "str" },
+      "write": { "op": "{self}.channel", "args": { "ch": 2, "coupling": "{{value}}" } },
+      "options": [
+        { "value": "DC", "label": "DC" },
+        { "value": "AC", "label": "AC" },
+        { "value": "GND", "label": "GND" }
+      ],
+      "short": "CH2 耦合"
+    },
+    {
+      "key": "ch2.attenuation_x", "label": "探头比", "widget": "readonly", "group": "ch2",
+      "read": { "path": "channels.ch2.attenuation_x", "cast": "float" },
+      "unit": "×", "format": "fixed", "decimals": 0, "align": "right",
+      "short": "CH2 探头比"
+    },
+
+    {
+      "key": "ch3.scale_v_div", "label": "档位", "widget": "number", "group": "ch3",
+      "read": { "path": "channels.ch3.scale_v_div", "cast": "float" },
+      "write": { "op": "{self}.channel", "args": { "ch": 3, "scale": "{{value}}" } },
+      "unit": "V/div", "min": 0.0005, "max": 10.0, "step": 0.0005,
+      "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH3 档位"
+    },
+    {
+      "key": "ch3.offset_v", "label": "偏置", "widget": "number", "group": "ch3",
+      "read": { "path": "channels.ch3.offset_v", "cast": "float" },
+      "write": { "op": "{self}.channel", "args": { "ch": 3, "offset": "{{value}}" } },
+      "unit": "V", "min": -100.0, "max": 100.0, "step": 0.01,
+      "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH3 偏置"
+    },
+    {
+      "key": "ch3.coupling", "label": "耦合", "widget": "select", "group": "ch3",
+      "read": { "path": "channels.ch3.coupling", "cast": "str" },
+      "write": { "op": "{self}.channel", "args": { "ch": 3, "coupling": "{{value}}" } },
+      "options": [
+        { "value": "DC", "label": "DC" },
+        { "value": "AC", "label": "AC" },
+        { "value": "GND", "label": "GND" }
+      ],
+      "short": "CH3 耦合"
+    },
+    {
+      "key": "ch3.attenuation_x", "label": "探头比", "widget": "readonly", "group": "ch3",
+      "read": { "path": "channels.ch3.attenuation_x", "cast": "float" },
+      "unit": "×", "format": "fixed", "decimals": 0, "align": "right",
+      "short": "CH3 探头比"
+    },
+
+    {
+      "key": "ch4.scale_v_div", "label": "档位", "widget": "number", "group": "ch4",
+      "read": { "path": "channels.ch4.scale_v_div", "cast": "float" },
+      "write": { "op": "{self}.channel", "args": { "ch": 4, "scale": "{{value}}" } },
+      "unit": "V/div", "min": 0.0005, "max": 10.0, "step": 0.0005,
+      "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH4 档位"
+    },
+    {
+      "key": "ch4.offset_v", "label": "偏置", "widget": "number", "group": "ch4",
+      "read": { "path": "channels.ch4.offset_v", "cast": "float" },
+      "write": { "op": "{self}.channel", "args": { "ch": 4, "offset": "{{value}}" } },
+      "unit": "V", "min": -100.0, "max": 100.0, "step": 0.01,
+      "format": "fixed", "decimals": 4, "align": "right",
+      "short": "CH4 偏置"
+    },
+    {
+      "key": "ch4.coupling", "label": "耦合", "widget": "select", "group": "ch4",
+      "read": { "path": "channels.ch4.coupling", "cast": "str" },
+      "write": { "op": "{self}.channel", "args": { "ch": 4, "coupling": "{{value}}" } },
+      "options": [
+        { "value": "DC", "label": "DC" },
+        { "value": "AC", "label": "AC" },
+        { "value": "GND", "label": "GND" }
+      ],
+      "short": "CH4 耦合"
+    },
+    {
+      "key": "ch4.attenuation_x", "label": "探头比", "widget": "readonly", "group": "ch4",
+      "read": { "path": "channels.ch4.attenuation_x", "cast": "float" },
+      "unit": "×", "format": "fixed", "decimals": 0, "align": "right",
+      "short": "CH4 探头比"
+    },
+
+    {
+      "key": "timebase.scale_s_div", "label": "时基", "widget": "number", "group": "timebase",
+      "read": { "path": "timebase_scale_s_div", "cast": "float" },
+      "write": { "op": "{self}.timebase", "args": { "scale": "{{value}}" } },
+      "unit": "s/div", "min": 1e-09, "max": 1000.0, "step": 1e-09,
+      "format": "si", "decimals": 3, "align": "right",
+      "short": "时基"
+    },
+    {
+      "key": "timebase.offset_s", "label": "位移", "widget": "number", "group": "timebase",
+      "read": { "path": "trigger_delay_s", "cast": "float" },
+      "write": { "op": "{self}.timebase", "args": { "offset": "{{value}}" } },
+      "unit": "s", "min": -100.0, "max": 100.0, "step": 1e-09,
+      "format": "si", "decimals": 3, "align": "right",
+      "short": "水平位移"
+    },
+
+    {
+      "key": "trigger.mode", "label": "模式", "widget": "select", "group": "trigger",
+      "read": { "path": "trigger_mode", "cast": "str" },
+      "write": { "op": "{self}.trigger", "args": { "mode": "{{value}}" } },
+      "options": [
+        { "value": "AUTO", "label": "AUTO 自动" },
+        { "value": "NORM", "label": "NORM 普通" },
+        { "value": "SING", "label": "SING 单次" },
+        { "value": "FTRIG", "label": "FTRIG 强制" }
+      ],
+      "short": "触发模式",
+      "help": "无规则波形用 AUTO，否则永不触发→采集冻结→测量全 ****"
+    },
+    {
+      "key": "trigger.source", "label": "源", "widget": "select", "group": "trigger",
+      "read": { "path": "edge_source", "cast": "str" },
+      "write": { "op": "{self}.trigger", "args": { "source": "{{value}}" } },
+      "options": [
+        { "value": "C1", "label": "C1" },
+        { "value": "C2", "label": "C2" },
+        { "value": "C3", "label": "C3" },
+        { "value": "C4", "label": "C4" }
+      ],
+      "short": "触发源"
+    },
+    {
+      "key": "trigger.level_v", "label": "电平", "widget": "number", "group": "trigger",
+      "read": { "path": "edge_level_v", "cast": "float" },
+      "write": { "op": "{self}.trigger", "args": { "level": "{{value}}" } },
+      "unit": "V", "min": -100.0, "max": 100.0, "step": 0.01,
+      "format": "fixed", "decimals": 4, "align": "right",
+      "short": "触发电平"
+    },
+
+    {
+      "key": "acquire.depth", "label": "存储深度", "widget": "readonly", "group": "acquire",
+      "read": { "path": "acquire_depth", "cast": "str" },
+      "align": "right",
+      "short": "存储深度"
+    },
+    {
+      "key": "acquire.sample_rate_hz", "label": "采样率", "widget": "readonly", "group": "acquire",
+      "read": { "path": "sample_rate_hz", "cast": "float" },
+      "unit": "Sa/s", "format": "si", "decimals": 3, "align": "right",
+      "short": "采样率"
+    }
+  ],
+  "actions": [
+    { "id": "run", "label": "运行", "op": "{self}.acquire", "args": { "action": "run" } },
+    { "id": "stop", "label": "停止", "op": "{self}.acquire", "args": { "action": "stop" } },
+    { "id": "single", "label": "单次", "op": "{self}.acquire", "args": { "action": "single" } },
+    {
+      "id": "auto_scale", "label": "自动定标", "op": "{self}.auto_scale",
+      "args": { "ch": 1 },
+      "help": "只动目标通道（多信号安全）；:AUToset 是全局破坏性命令，需要时显式选"
+    },
+    { "id": "screenshot", "label": "截图", "op": "{self}.screenshot" },
+    { "id": "diagnose", "label": "触发诊断", "op": "{self}.diagnose" }
+  ],
+  "poll": {
+    "enabled": false,
+    "interval_ms": 1000,
+    "priority": 60,
+    "fields": ["ch1.scale_v_div", "trigger.mode", "acquire.sample_rate_hz"]
+  },
+  "context": {
+    "before": ["trigger.mode", "trigger.source", "ch1.scale_v_div"],
+    "after": ["trigger.mode", "trigger.source", "ch1.scale_v_div", "ch1.offset_v"],
+    "inject_human_changes": true,
+    "max_changes": 12
+  },
+  "required_ops": ["status", "channel", "timebase", "trigger"]
+}

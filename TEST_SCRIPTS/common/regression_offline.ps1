@@ -5,7 +5,7 @@
 # device on purpose (*_live.py, test_*.py, verify_all_devices.py, ...) are NOT
 # run here; they belong to a separate live pass and need an explicit go-ahead.
 #
-# Usage:  pwsh -File TEST_SCRIPTS/common/regression_offline_20260923.ps1
+# Usage:  pwsh -File TEST_SCRIPTS/common/regression_offline.ps1
 #
 # Output: TEST_DATA/common/regression_offline_<stamp>.txt  (full logs)
 #         console summary table
@@ -42,6 +42,7 @@ $suites = [ordered]@{
   'k3458a_front_panel'        = 'TEST_SCRIPTS/ks3458a/verify_front_panel_release_offline_20261008.py'
   'dg832_edge_cases'          = 'TEST_SCRIPTS/dg832/verify_dg832_edge_cases.py'
   'dh1766_power_cycle'        = 'TEST_SCRIPTS/dh1766/verify_power_cycle_offline.py'
+  'sds_coupling_normalize'    = 'TEST_SCRIPTS/sds/verify_coupling_normalization.py'
   'install_skills_check'      = 'scripts/install_skills.py --check'
   # ---- 2026-10-08 批次（v2dev 合并 + 单例化 + 审计下沉）----
   'registry_parity'           = 'TEST_SCRIPTS/common/verify_registry_parity.py'
@@ -51,6 +52,20 @@ $suites = [ordered]@{
   'compact_mcp_protocol'      = 'TEST_SCRIPTS/common/verify_compact_mcp.py'
   'audit_sink'                = 'TEST_SCRIPTS/common/verify_audit_sink_20261008.py'
   'spawn_detached'            = 'TEST_SCRIPTS/common/verify_spawn_detached_20261008.py'
+  # ---- 2026-11-16 instrument_console（离线；在线/浏览器套件另跑）----
+  'console_spec'              = 'TEST_SCRIPTS/instrument_console/verify_console_spec.py'
+  'console_http'              = 'TEST_SCRIPTS/instrument_console/verify_console_http.py'
+  'console_bridge'            = 'TEST_SCRIPTS/instrument_console/verify_console_bridge.py'
+  'console_layering'          = 'TEST_SCRIPTS/instrument_console/verify_console_layering.py'
+  'console_sharing'           = 'TEST_SCRIPTS/instrument_console/verify_console_sharing.py'
+  'console_contrast'          = 'TEST_SCRIPTS/instrument_console/verify_console_contrast.py'
+  'console_mcp_sharing'       = 'TEST_SCRIPTS/instrument_console/verify_console_mcp_sharing.py'
+  'console_poll_priority'     = 'TEST_SCRIPTS/instrument_console/verify_console_poll_priority.py'
+  'console_dsh_host'          = 'node plugins/dsh-instrument-console/test/host.mjs'
+  'console_dsh_client'        = 'node plugins/dsh-instrument-console/test/client.mjs'
+  'console_opencode_plugin'   = 'node TEST_SCRIPTS/instrument_console/verify_opencode_plugin.mjs'
+  'console_panel'             = 'node TEST_SCRIPTS/instrument_console/verify_console_panel.mjs'
+  'console_layout'            = 'node TEST_SCRIPTS/instrument_console/verify_console_layout.mjs'
 }
 
 "=== offline regression $stamp ===" | Out-File -Encoding utf8 $log
@@ -63,7 +78,10 @@ foreach ($name in $suites.Keys) {
   $parts = $cmdline -split ' '
   $t0 = Get-Date
   $text = ''
-  if ($parts.Count -gt 1) {
+  if ($cmdline.StartsWith('node ')) {
+    $nodeParts = $cmdline.Substring(5) -split ' '
+    $text = (& node $nodeParts 2>&1 | Out-String)
+  } elseif ($parts.Count -gt 1) {
     $text = (& python $parts[0] $parts[1..($parts.Count - 1)] 2>&1 | Out-String)
   } else {
     $text = (& python $parts[0] 2>&1 | Out-String)
@@ -71,8 +89,10 @@ foreach ($name in $suites.Keys) {
   $code = $LASTEXITCODE
   $secs = [int]((Get-Date) - $t0).TotalSeconds
 
-  $pass = ([regex]::Matches($text, '\[PASS\]')).Count
-  $fail = ([regex]::Matches($text, '\[FAIL\]')).Count
+  # 两种输出风格都要数：既有套件用 `[PASS] xxx`，中控套件用 `PASS xxx`。
+  # 只数 `[PASS]` 会让新套件在汇总表里显示 0 pass，看上去像"什么都没跑"。
+  $pass = ([regex]::Matches($text, '(?m)^\s*(?:\[PASS\]|PASS)\b')).Count
+  $fail = ([regex]::Matches($text, '(?m)^\s*(?:\[FAIL\]|FAIL)\b')).Count
   $tail = ($text.Trim() -split "`n" | Select-Object -Last 1)
   if ($tail.Length -gt 70) { $tail = $tail.Substring(0, 70) }
 

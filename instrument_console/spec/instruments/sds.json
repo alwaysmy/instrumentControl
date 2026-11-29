@@ -1,0 +1,11 @@
+{
+  "id": "sds",
+  "label": "Siglent SDS824X HD",
+  "short": "SDS824",
+  "klass": "scope_sds",
+  "driver": "sds",
+  "order": 20,
+  "enabled": true,
+  "resolver_kind": "sds",
+  "note": "测量值超屏会被钳制；判有无波形/削顶用截图。"
+}

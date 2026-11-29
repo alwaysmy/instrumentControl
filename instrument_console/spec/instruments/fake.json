@@ -1,0 +1,11 @@
+{
+  "id": "fake",
+  "label": "模拟仪器（离线）",
+  "short": "模拟",
+  "klass": "fake",
+  "driver": "fake",
+  "order": 999,
+  "enabled": false,
+  "resolver_kind": "fake",
+  "note": "只有离线验证（INSTRUMENT_CONSOLE_FAKE=1 / run_console.ps1 start -Fake）时才出现；真实面板上多一台假仪器是噪音。"
+}

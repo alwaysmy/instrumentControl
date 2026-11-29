@@ -1,0 +1,59 @@
+{
+  "id": "dmm",
+  "label": "数字万用表",
+  "description": "Keysight 34465A（SCPI `:CONF` / `:MEAS` / `:SENS:VOLT:NPLC`）。",
+  "groups": [
+    {
+      "id": "measure", "label": "测量", "order": 10, "kind": "card",
+      "title": "读数", "subtitle": "上次 :READ?", "accent": "measure",
+      "rows": [
+        { "label": "", "fields": ["reading"], "emphasis": "strong" }
+      ]
+    },
+    {
+      "id": "config", "label": "配置", "order": 20, "kind": "card",
+      "title": "配置", "accent": "system",
+      "rows": [
+        { "label": "功能", "fields": ["function"] },
+        { "label": "积分", "fields": ["nplc"] }
+      ]
+    }
+  ],
+  "fields": [
+    {
+      "key": "reading", "label": "", "widget": "gauge", "group": "measure",
+      "read": { "path": "last_reading", "cast": "float" },
+      "unit": "V", "decimals": 8, "align": "right", "span": "full",
+      "short": "读数",
+      "help": "上次 :READ? 的结果（面板会随测量刷新）"
+    },
+    {
+      "key": "function", "label": "功能", "widget": "readonly", "group": "config",
+      "read": { "path": "configuration.function", "cast": "str" },
+      "short": "功能"
+    },
+    {
+      "key": "nplc", "label": "积分时间", "widget": "number", "group": "config",
+      "read": { "path": "configuration.nplc", "cast": "float" },
+      "write": { "op": "{self}.nplc", "args": { "value": "{{value}}" } },
+      "unit": "PLC", "min": 0.02, "max": 100.0, "step": 0.02,
+      "format": "fixed", "decimals": 2, "align": "right",
+      "short": "积分时间",
+      "help": "1 PLC ≈ 20 ms（50 Hz）；越大越稳但越慢"
+    }
+  ],
+  "actions": [
+    { "id": "measure_dcv", "label": "测 DCV", "op": "{self}.measure", "args": { "function": "DCV" } },
+    { "id": "measure_res", "label": "测电阻", "op": "{self}.measure", "args": { "function": "RES" } },
+    { "id": "status", "label": "刷新状态", "op": "{self}.status" }
+  ],
+  "poll": { "enabled": false, "interval_ms": 3000,
+    "priority": 40, "fields": ["reading"] },
+  "context": {
+    "before": ["function"],
+    "after": ["reading", "function"],
+    "inject_human_changes": true,
+    "max_changes": 12
+  },
+  "required_ops": ["status", "measure", "configure"]
+}

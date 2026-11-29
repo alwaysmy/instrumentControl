@@ -1,0 +1,11 @@
+{
+  "id": "dg",
+  "label": "RIGOL DG832",
+  "short": "DG832",
+  "klass": "signal_source_dg",
+  "driver": "dg832",
+  "order": 60,
+  "enabled": true,
+  "resolver_kind": "dg",
+  "note": "开输出前必须有有效电压保护（库内联锁 protect_required）。"
+}

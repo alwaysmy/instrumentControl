@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -36,6 +37,10 @@ DEVICE_KINDS: dict[str, tuple[str, str, str]] = {
     "psu": ("DH1766", "DH1766 三路可编程电源", "INSTRUMENT_PSU_RES"),
     # 3458A 的身份命令是 `ID?`（不是 *IDN?），返回含 3458；解析层只认这个串
     "ks3458a": ("3458", "HP/Keysight 3458A 八位半万用表", "INSTRUMENT_KS3458A_RES"),
+    # Emoe 校准器：`*IDN?` 实测为 'Emoe R&D,EmoeCalibrator,<serial>,<asset>'
+    # （emoe_control/commands.py）。用**完整型号段**做匹配串，避免与其它厂商串撞车。
+    # 它是串口设备（ASRL 漂移最频繁），`find_device` 的串口隔离子进程探测会覆盖它。
+    "emoe": ("EmoeCalibrator", "Emoe R&D EmoeCalibrator 校准器", "INSTRUMENT_EMOE_RES"),
 }
 
 CACHE_DIR = Path(
@@ -280,6 +285,10 @@ def explain(kind: str) -> dict:
 def resolve(kind: str, resource: Optional[str] = None) -> str:
     """解析设备资源串：显式 > env > 用户配置 > 上次成功缓存 > 自动发现。
 
+    ⚠ 本函数**只取地址、不验可用性**：缓存里的地址可能早已过期（DHCP 换租/
+    换网口/串口漂移），此时会在后续 connect 阶段失败，但不会自动重新发现。
+    需要"先验可用性、不行再发现"请用 `resolve_checked()`。
+
     全失败时抛 RuntimeError，文案给出可执行指引（跑 instr_discover / 设 env / 写配置）。
     """
     if kind not in DEVICE_KINDS:
@@ -326,3 +335,172 @@ def resolve(kind: str, resource: Optional[str] = None) -> str:
         ) from e
     remember(kind, hit.resource)
     return hit.resource
+
+
+# =============================================================================
+# 健康感知解析（resolve_checked）——"缓存 → 验可用性 → 不行再发现"
+# =============================================================================
+#
+# 为什么需要它（2026-11-09 架构评审，用户明确问到的缺口）：
+# `resolve()` 只**取**地址：缓存/配置里的串原样返回，**不做任何 I/O**。于是地址
+# 过期（DHCP 续租换 IP、换交换机端口、USB 换口、串口编号漂移）后，症状是"某个
+# 工具突然连不上"，而**不会**自动重新发现——每次调用都在 connect 阶段失败一次。
+#
+# 这不是理论问题：本仓 `AGENTS.md` 四.开篇就写了"地址不是固定资产"，但解析层没有
+# 对应的**自愈**动作，只能靠人想起来跑 `instr_discover`。
+#
+# `resolve_checked()` 把这条链补成：
+#     ① 显式入参           → 原样返回（调用方明确指定，不探测）
+#     ② 环境变量           → 按 probe 策略决定是否探测
+#     ③ 本机配置 devices.json   ┐
+#     ④ 上次成功缓存           ┴→ **探测**；通过则返回并回写缓存
+#                              → 不通过：记 warning，继续往下（不再直接失败）
+#     ⑤ 自动发现（find_device）→ 命中则回写缓存；全失败才抛错，且**带上过期地址**
+#
+# 三个可配置项（都走环境变量，不必改码）：
+#   INSTRUMENT_RESOLVE_PROBE      auto（默认：只探测配置/缓存）| always | never
+#   INSTRUMENT_RESOLVE_PROBE_MS   探测超时毫秒（默认 1500）
+#   INSTRUMENT_ALLOW_SCAN         1 时允许自动扫网段（沿用既有语义）
+
+#: 探测策略。
+PROBE_POLICIES = ("auto", "always", "never")
+
+
+def probe_policy() -> str:
+    """读探测策略（坏值回退 auto：配置写错不该让解析失败）。"""
+    raw = (os.environ.get("INSTRUMENT_RESOLVE_PROBE") or "").strip().lower()
+    return raw if raw in PROBE_POLICIES else "auto"
+
+
+def probe_timeout_ms() -> int:
+    try:
+        return max(200, int(float(os.environ.get("INSTRUMENT_RESOLVE_PROBE_MS", 1500))))
+    except (TypeError, ValueError):
+        return 1500
+
+
+@dataclass(frozen=True)
+class Resolved:
+    """一次健康感知解析的结果（**带来源**，便于回填与排障）。"""
+
+    kind: str
+    resource: str
+    #: explicit | env | config | cache | discovered
+    source: str
+    #: 探测到的 *IDN?（未探测则为 None）。
+    idn: Optional[str] = None
+    #: 是否真的做过可用性探测。
+    probed: bool = False
+    #: 非致命告警（例如"配置里的地址已失效，已改用发现结果"）。
+    warnings: tuple[str, ...] = ()
+
+    def as_dict(self) -> dict:
+        return {
+            "kind": self.kind,
+            "resource": self.resource,
+            "source": self.source,
+            "idn": self.idn,
+            "probed": self.probed,
+            "warnings": list(self.warnings),
+        }
+
+
+def _probe_resource(kind: str, resource: str, timeout_ms: int) -> tuple[bool, Optional[str], str]:
+    """只读探测一条资源串是否可用且**身份正确**。
+
+    返回 `(ok, idn, reason)`。身份不符（地址被 DHCP 分给了别的设备）算**不可用**
+    ——继续拿它发 SCPI 就是"对未知设备操作"（仓库安全红线）。
+    """
+    token, label, _env = DEVICE_KINDS[kind]
+    try:
+        from .discovery import identify
+
+        idn = identify(resource, timeout_ms)
+    except Exception as exc:                      # noqa: BLE001
+        return False, None, f"{type(exc).__name__}: {exc}"
+    if not idn:
+        return False, None, "无响应/打开失败"
+    if token.upper() not in idn.upper():
+        return False, idn, f"*IDN? = {idn!r} 不是目标设备（{label}，期望含 {token!r}）"
+    return True, idn, ""
+
+
+def resolve_checked(
+    kind: str,
+    resource: Optional[str] = None,
+    *,
+    probe: Optional[str] = None,
+    allow_scan: Optional[bool] = None,
+    timeout_ms: Optional[int] = None,
+) -> Resolved:
+    """健康感知解析：**先验可用性，不行再发现**（`resolve()` 的严格版）。
+
+    与 `resolve()` 的差别只有一处，但很关键：配置/缓存命中的地址会先做一次**只读**
+    `*IDN?` 探测，失败时**不再抛错**而是继续走发现链，并把"哪个过期地址失败了"
+    写进 `warnings`（现场排障最需要的信息就是它）。
+
+    探测是可选开销：串口/GPIB 上挂起的口每次会让解析多等一个超时，
+    所以 `INSTRUMENT_RESOLVE_PROBE=never` 可以退回旧行为。
+    """
+    if kind not in DEVICE_KINDS:
+        raise ValueError(f"未知设备类 {kind!r}，可选：{', '.join(DEVICE_KINDS)}")
+    policy = (probe or probe_policy()).strip().lower()
+    if policy not in PROBE_POLICIES:
+        policy = "auto"
+    timeout = int(timeout_ms or probe_timeout_ms())
+    _token, label, env_name = DEVICE_KINDS[kind]
+    warnings: list[str] = []
+
+    def _finish(res: str, source: str, idn: Optional[str], probed: bool) -> Resolved:
+        return Resolved(kind=kind, resource=res, source=source, idn=idn,
+                        probed=probed, warnings=tuple(warnings))
+
+    # ① 显式入参：调用方明确指定，原样返回（不探测——它可能是有意的"就用这个"）
+    if resource and resource.strip():
+        return _finish(resource.strip(), "explicit", None, False)
+
+    # ②③④ 候选：env > config > cache
+    env = os.environ.get(env_name)
+    cfg = _load_json(CONFIG_FILE).get(kind)
+    cached = _load_json(CACHE_FILE).get(kind)
+    candidates: list[tuple[str, str]] = []
+    if isinstance(env, str) and env.strip():
+        candidates.append(("env", env.strip()))
+    if isinstance(cfg, str) and cfg.strip():
+        candidates.append(("config", cfg.strip()))
+    if isinstance(cached, str) and cached.strip():
+        candidates.append(("cache", cached.strip()))
+
+    seen: set[str] = set()
+    for source, candidate in candidates:
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        should_probe = policy == "always" or (policy == "auto" and source in ("config", "cache"))
+        if not should_probe:
+            return _finish(candidate, source, None, False)
+        ok, idn, reason = _probe_resource(kind, candidate, timeout)
+        if ok:
+            remember(kind, candidate)             # 探测通过 → 顺手把缓存刷成最新
+            return _finish(candidate, source, idn, True)
+        warnings.append(f"{source} 里的地址 {candidate} 已不可用：{reason}")
+
+    # ⑤ 自动发现（最后手段）
+    if allow_scan is None:
+        allow_scan = os.environ.get("INSTRUMENT_ALLOW_SCAN", "").strip() in (
+            "1", "true", "True", "yes", "on")
+    try:
+        from .discovery import find_device
+
+        hit = find_device(_token, allow_scan=allow_scan, timeout_ms=timeout)
+    except Exception as exc:                      # noqa: BLE001
+        detail = "；".join(warnings) if warnings else f"自动发现失败：{type(exc).__name__}"
+        raise RuntimeError(
+            f"未确定 {label} 的资源地址（{detail}）。"
+            f"仪器地址会随 DHCP/换网段/换口变化——请先跑 instr_discover 重新发现"
+            f"（结果会自动记住），或设环境变量 {env_name}，"
+            f"或写进配置文件 {CONFIG_FILE}（键名 {kind}）。"
+            f"需要调用时自动扫网段可设 INSTRUMENT_ALLOW_SCAN=1。"
+        ) from exc
+    remember(kind, hit.resource)
+    return _finish(hit.resource, "discovered", hit.idn, False)

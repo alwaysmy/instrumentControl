@@ -193,66 +193,71 @@
 - [HIT ] `SYSTem:VERSion?` @ mho_control\commands.py:87
 - [HIT ] `SYSTem:BEEPer` @ mho_control\commands.py:88
 
-## sds（52 HIT / 6 MISS / 0 DYN）
+## sds（57 HIT / 6 MISS / 0 DYN）
 
-- [HIT ] `WAVeform:STARt` @ sds_control\commands.py:100
-- [HIT ] `WAVeform:POINt` @ sds_control\commands.py:101
-- [HIT ] `WAVeform:WIDTh` @ sds_control\commands.py:102
-- [HIT ] `WAV:DATA?` @ sds_control\commands.py:103
-- [HIT ] `PRIN?` @ sds_control\commands.py:105
-- [**MISS**] `SYST:ERR?` @ sds_control\commands.py:107
-- [HIT ] `ACQ:MDEP?` @ sds_control\commands.py:19
-- [HIT ] `ACQ:TYPE?` @ sds_control\commands.py:20
-- [HIT ] `ACQ:SRAT?` @ sds_control\commands.py:21
-- [HIT ] `C{n}:TRA?` @ sds_control\commands.py:23
-- [**MISS**] `C{n}:VDIV?` @ sds_control\commands.py:24
-- [**MISS**] `C{n}:OFST?` @ sds_control\commands.py:26
-- [**MISS**] `C{n}:ATTN?` @ sds_control\commands.py:28
-- [HIT ] `C{n}:COUPLING?` @ sds_control\commands.py:29
-- [**MISS**] `TDIV?` @ sds_control\commands.py:31
-- [**MISS**] `TRDL?` @ sds_control\commands.py:32
-- [HIT ] `TRIG:MODE?` @ sds_control\commands.py:33
-- [HIT ] `TRIGger:STATus?` @ sds_control\commands.py:34
-- [HIT ] `TRIG:EDGE:SOUR?` @ sds_control\commands.py:35
-- [HIT ] `TRIG:EDGE:LEV?` @ sds_control\commands.py:37
-- [HIT ] `TRIG:EDGE:SLOP?` @ sds_control\commands.py:39
-- [HIT ] `MEAS?` @ sds_control\commands.py:41
-- [HIT ] `MEASure:MODE` @ sds_control\commands.py:42
-- [HIT ] `MEASure:ADVanced:CLEar` @ sds_control\commands.py:43
-- [HIT ] `MEASure:ADVanced:P{n}` @ sds_control\commands.py:44
-- [HIT ] `MEASure:ADVanced:P{n}:TYPE?` @ sds_control\commands.py:45
-- [HIT ] `MEASure:ADVanced:P{n}:SOURce1` @ sds_control\commands.py:47
-- [HIT ] `MEASure:ADVanced:P{n}:VALue?` @ sds_control\commands.py:49
-- [HIT ] `MEASure:THReshold:SOURce` @ sds_control\commands.py:69
-- [HIT ] `MEASure:THReshold:TYPE` @ sds_control\commands.py:70
-- [HIT ] `MEASure:THReshold:ABSolute` @ sds_control\commands.py:71
-- [HIT ] `MEASure:THReshold:PERCent` @ sds_control\commands.py:72
-- [HIT ] `MEASure:GATE` @ sds_control\commands.py:73
-- [HIT ] `MEASure:GATE:GA` @ sds_control\commands.py:74
-- [HIT ] `MEASure:GATE:GB` @ sds_control\commands.py:75
-- [HIT ] `MEASure:RDISplay` @ sds_control\commands.py:76
-- [HIT ] `MEASure:ADVanced:STATistics` @ sds_control\commands.py:77
-- [HIT ] `MEASure:ADVanced:STATistics:AIMLimit` @ sds_control\commands.py:78
-- [HIT ] `MEASure:ADVanced:STATistics:HISTOGram` @ sds_control\commands.py:79
-- [HIT ] `MEASure:ADVanced:STATistics:MAXCount` @ sds_control\commands.py:80
-- [HIT ] `MEASure:ADVanced:STATistics:RESet` @ sds_control\commands.py:81
-- [HIT ] `MEASure:ADVanced:P{n}:STATistics?` @ sds_control\commands.py:82
-- [HIT ] `MEASure:ADVanced:P{n}:SHIStory?` @ sds_control\commands.py:83
-- [HIT ] `MEASure:ADVanced:LINenumber` @ sds_control\commands.py:84
-- [HIT ] `MEASure:ADVanced:STYLe` @ sds_control\commands.py:85
-- [HIT ] `MEASure:ASTRategy` @ sds_control\commands.py:86
-- [HIT ] `MEASure:ASTRategy:BASE` @ sds_control\commands.py:87
-- [HIT ] `MEASure:ASTRategy:TOP` @ sds_control\commands.py:88
-- [HIT ] `MEASure:DTIMe{n}` @ sds_control\commands.py:89
-- [HIT ] `WAVeform:SOURce` @ sds_control\commands.py:97
-- [HIT ] `WAVeform:PREamble?` @ sds_control\commands.py:98
-- [HIT ] `WAVeform:MAXPoint?` @ sds_control\commands.py:99
-- [HIT ] `*IDN?` @ sds_control\sds.py:112
-- [HIT ] `MEASure:SIMPle:SOURce` @ sds_control\sds.py:242
-- [HIT ] `MEASure:SIMPle:ITEM` @ sds_control\sds.py:247
-- [HIT ] `MEASure:SIMPle:VALue?` @ sds_control\sds.py:258
-- [HIT ] `SYSTem:SHUTdown` @ sds_control\sds.py:937
-- [HIT ] `SYSTem:REBoot` @ sds_control\sds.py:943
+- [**MISS**] `SYST:ERR?` @ TEST_SCRIPTS\common\sds_simple_meas.py:24
+- [HIT ] `WAVeform:SOURce` @ sds_control\commands.py:104
+- [HIT ] `WAVeform:PREamble?` @ sds_control\commands.py:105
+- [HIT ] `WAVeform:MAXPoint?` @ sds_control\commands.py:106
+- [HIT ] `WAVeform:STARt` @ sds_control\commands.py:107
+- [HIT ] `WAVeform:POINt` @ sds_control\commands.py:108
+- [HIT ] `WAVeform:WIDTh` @ sds_control\commands.py:109
+- [HIT ] `WAV:DATA?` @ sds_control\commands.py:110
+- [HIT ] `PRIN?` @ sds_control\commands.py:112
+- [HIT ] `*OPC?` @ sds_control\commands.py:117
+- [HIT ] `TRIGger:RUN` @ sds_control\commands.py:16
+- [HIT ] `TRIGger:STOP` @ sds_control\commands.py:17
+- [HIT ] `ACQ:MDEP?` @ sds_control\commands.py:21
+- [HIT ] `ACQ:TYPE?` @ sds_control\commands.py:22
+- [HIT ] `ACQ:SRAT?` @ sds_control\commands.py:23
+- [HIT ] `C{n}:TRA?` @ sds_control\commands.py:25
+- [**MISS**] `C{n}:VDIV?` @ sds_control\commands.py:26
+- [**MISS**] `C{n}:OFST?` @ sds_control\commands.py:28
+- [**MISS**] `C{n}:ATTN?` @ sds_control\commands.py:30
+- [HIT ] `C{n}:COUPLING?` @ sds_control\commands.py:31
+- [**MISS**] `TDIV?` @ sds_control\commands.py:33
+- [HIT ] `TIM:SCAL` @ sds_control\commands.py:37
+- [**MISS**] `TRDL?` @ sds_control\commands.py:38
+- [HIT ] `TIM:DEL` @ sds_control\commands.py:39
+- [HIT ] `TRIG:MODE?` @ sds_control\commands.py:40
+- [HIT ] `TRIGger:STATus?` @ sds_control\commands.py:41
+- [HIT ] `TRIG:EDGE:SOUR?` @ sds_control\commands.py:42
+- [HIT ] `TRIG:EDGE:LEV?` @ sds_control\commands.py:44
+- [HIT ] `TRIG:EDGE:SLOP?` @ sds_control\commands.py:46
+- [HIT ] `MEAS?` @ sds_control\commands.py:48
+- [HIT ] `MEASure:MODE` @ sds_control\commands.py:49
+- [HIT ] `MEASure:ADVanced:CLEar` @ sds_control\commands.py:50
+- [HIT ] `MEASure:ADVanced:P{n}` @ sds_control\commands.py:51
+- [HIT ] `MEASure:ADVanced:P{n}:TYPE?` @ sds_control\commands.py:52
+- [HIT ] `MEASure:ADVanced:P{n}:SOURce1` @ sds_control\commands.py:54
+- [HIT ] `MEASure:ADVanced:P{n}:VALue?` @ sds_control\commands.py:56
+- [HIT ] `MEASure:THReshold:SOURce` @ sds_control\commands.py:76
+- [HIT ] `MEASure:THReshold:TYPE` @ sds_control\commands.py:77
+- [HIT ] `MEASure:THReshold:ABSolute` @ sds_control\commands.py:78
+- [HIT ] `MEASure:THReshold:PERCent` @ sds_control\commands.py:79
+- [HIT ] `MEASure:GATE` @ sds_control\commands.py:80
+- [HIT ] `MEASure:GATE:GA` @ sds_control\commands.py:81
+- [HIT ] `MEASure:GATE:GB` @ sds_control\commands.py:82
+- [HIT ] `MEASure:RDISplay` @ sds_control\commands.py:83
+- [HIT ] `MEASure:ADVanced:STATistics` @ sds_control\commands.py:84
+- [HIT ] `MEASure:ADVanced:STATistics:AIMLimit` @ sds_control\commands.py:85
+- [HIT ] `MEASure:ADVanced:STATistics:HISTOGram` @ sds_control\commands.py:86
+- [HIT ] `MEASure:ADVanced:STATistics:MAXCount` @ sds_control\commands.py:87
+- [HIT ] `MEASure:ADVanced:STATistics:RESet` @ sds_control\commands.py:88
+- [HIT ] `MEASure:ADVanced:P{n}:STATistics?` @ sds_control\commands.py:89
+- [HIT ] `MEASure:ADVanced:P{n}:SHIStory?` @ sds_control\commands.py:90
+- [HIT ] `MEASure:ADVanced:LINenumber` @ sds_control\commands.py:91
+- [HIT ] `MEASure:ADVanced:STYLe` @ sds_control\commands.py:92
+- [HIT ] `MEASure:ASTRategy` @ sds_control\commands.py:93
+- [HIT ] `MEASure:ASTRategy:BASE` @ sds_control\commands.py:94
+- [HIT ] `MEASure:ASTRategy:TOP` @ sds_control\commands.py:95
+- [HIT ] `MEASure:DTIMe{n}` @ sds_control\commands.py:96
+- [HIT ] `SYSTem:SHUTdown` @ sds_control\sds.py:1057
+- [HIT ] `SYSTem:REBoot` @ sds_control\sds.py:1063
+- [HIT ] `*IDN?` @ sds_control\sds.py:146
+- [HIT ] `MEASure:SIMPle:SOURce` @ sds_control\sds.py:321
+- [HIT ] `MEASure:SIMPle:ITEM` @ sds_control\sds.py:326
+- [HIT ] `MEASure:SIMPle:VALue?` @ sds_control\sds.py:337
 
 ## sdg（6 HIT / 3 MISS / 0 DYN）
 

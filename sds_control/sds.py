@@ -33,6 +33,33 @@ def _ack_ok(resp: str) -> bool:
     return r == "1" or r.startswith("+0") or ("No error" in r)
 
 
+#: `:CHANnel<n>:COUPling?` 的实际应答与手册不一致，按首字母归一。
+#:
+#: 手册 CN11G §:CHANnel<n>:COUPling 写"返回格式 {AC|DC|GND}"，但真机（SDS824X HD，
+#: fw 4.8.12.1.1.6.5）应答是**面板显示串**：`D1M`（DC 1MΩ）/ `A1M` / `GND`
+#: ——阻抗被拼进了耦合字符串（阻抗本身由 `:CHANnel<n>:IMPedance` 设置，本库未实现）。
+#: 不归一的后果：面板 select 的选项是 AC/DC/GND，回读却是 `D1M`，于是每块面板都会
+#: 多出一个"D1M (设备回读)"的陌生选项，用户以为设置没生效。
+#: **写侧仍用 AC/DC/GND**（手册参数域），只有读侧归一。
+_COUPLING_PREFIX = {"D": "DC", "A": "AC", "G": "GND"}
+
+
+def normalize_coupling(raw: str) -> str:
+    """把 SDS 的耦合回读串归一成面板/规范认的 `AC|DC|GND`。
+
+    认不出的一律**原样返回**（不猜）：宁可面板显示一个陌生值让人来看，
+    也不要把未知状态伪造成"DC"。
+    """
+    text = (raw or "").strip()
+    if not text:
+        return text
+    upper = text.upper()
+    if upper in ("AC", "DC", "GND"):
+        return upper
+    mapped = _COUPLING_PREFIX.get(upper[0])
+    return mapped or text
+
+
 def drain_errors(scope: "SDS") -> int:
     """同步设备命令处理（SDS 本机型没有错误队列，等价于一次 *OPC? 等待）。
 
@@ -201,8 +228,8 @@ class SDS:
             raw = self.query(f"C{n}:COUPLING?").strip()
             # 响应头为缩写形式（发 COUPLING? 收 "C1:CPL D1M"），手动剥离
             if raw.upper().startswith("C") and " " in raw[:10]:
-                return raw.split(" ", 1)[1].strip()
-            return raw
+                return normalize_coupling(raw.split(" ", 1)[1].strip())
+            return normalize_coupling(raw)
         self.write(f"C{n}:COUPLING {coupling.upper()}")
         return None
 

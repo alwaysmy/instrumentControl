@@ -1,0 +1,6 @@
+/bin/
+/run/
+*.exe
+*.exe~
+# 运行期数据目录（data_dir 解析失败时会落在仓库根下，见 config.resolveDirs）
+/data/

@@ -1,0 +1,8 @@
+{
+  "id": "sdg2122x",
+  "name": "Siglent SDG2122X",
+  "version": "0.3.0",
+  "api_version": "1",
+  "entry": "instrument-hub-plugin-sdg2122x",
+  "transports": ["visa", "raw_tcp"]
+}

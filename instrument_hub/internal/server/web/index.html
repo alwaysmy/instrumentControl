@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InstrumentHub</title>
+  <!-- 内联 SVG 图标：避免浏览器请求 /favicon.ico 拿到 404（控制台噪音） -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c2330'/%3E%3Ctext x='16' y='22' font-family='system-ui' font-size='14' font-weight='700' fill='%2358a6ff' text-anchor='middle'%3EIH%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+  <div id="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">IH</span><div><strong>InstrumentHub</strong><small>跨 Agent 仪器服务</small></div></div>
+      <nav>
+        <button class="nav-item active" data-view="instruments">仪器</button>
+        <button class="nav-item" data-view="leases">占用</button>
+        <button class="nav-item" data-view="events">事件</button>
+        <button class="nav-item" data-view="knowledge">知识库</button>
+        <button class="nav-item" data-view="settings">配置</button>
+      </nav>
+      <div class="theme-switch" id="theme-switcher" role="group" aria-label="主题">
+        <button data-theme-choice="system" title="跟随系统">自动</button>
+        <button data-theme-choice="dark" title="暗色">暗</button>
+        <button data-theme-choice="light" title="亮色">亮</button>
+      </div>
+      <div class="service-state"><span id="service-dot" class="dot"></span><span id="service-text">连接中</span></div>
+      <!-- 操作者身份（"我是谁"）：由 /ui/identity.js 挂载，见 docs/identity.md。
+           放在侧栏底部、紧跟服务状态，桌面是竖排最后一行，窄屏在状态灯旁边。 -->
+      <span id="identity-mount" class="identity-mount"></span>
+    </aside>
+    <main>
+      <header>
+        <div><h1 id="view-title">仪器</h1><p id="view-subtitle">当前工作对象与实时状态</p></div>
+        <div class="header-tools">
+          <label class="toggle" id="hide-offline-wrap" title="自动隐藏未连接的设备">
+            <input type="checkbox" id="hide-offline"> <span>隐藏离线</span>
+          </label>
+          <button id="refresh" class="secondary">刷新</button>
+        </div>
+      </header>
+      <!-- 登录块默认 hidden，只有本机显式启用了令牌（config.json 的 token 非空）
+           且浏览器还没拿到会话时才由 app.js 显示。开放模式下永不出现。 -->
+      <section id="login" class="login hidden">
+        <p>此中控启用了访问令牌。</p>
+        <input id="token" type="password" placeholder="访问令牌" autocomplete="current-password">
+        <button id="login-button" class="secondary">继续</button>
+        <p id="login-error" class="error"></p>
+      </section>
+      <section id="content" class="hidden"></section>
+    </main>
+  </div>
+
+  <!-- 整页设置视图：卡片上的 ⚙ 打开，不做三级菜单嵌套 -->
+  <div id="settings-sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-panel">
+      <header class="sheet-head">
+        <div>
+          <h2 id="sheet-title">设置</h2>
+          <p id="sheet-sub" class="meta"></p>
+        </div>
+        <div class="sheet-head-actions">
+          <span id="sheet-conn" class="pill"></span>
+          <button id="sheet-close" class="secondary">关闭</button>
+        </div>
+      </header>
+      <div class="sheet-body">
+        <nav id="sheet-nav" class="sheet-nav" aria-label="设置分组"></nav>
+        <div id="sheet-form" class="sheet-form"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自定义确认弹层（不用浏览器原生 confirm） -->
+  <div id="confirm" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-panel">
+      <h3 id="confirm-title">确认操作</h3>
+      <p id="confirm-desc" class="meta"></p>
+      <dl id="confirm-facts" class="facts"></dl>
+      <p id="confirm-warn" class="warn-text"></p>
+      <div class="modal-actions">
+        <button id="confirm-cancel" class="secondary">取消</button>
+        <button id="confirm-ok" class="danger">确认执行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 徽标 / 名称编辑弹层（点击卡片来源徽标或设置页按钮打开） -->
+  <div id="meta-editor" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="meta-editor-title">
+    <div class="modal-panel">
+      <h3 id="meta-editor-title">编辑来源徽标与名称</h3>
+      <p id="meta-editor-sub" class="meta"></p>
+      <div class="meta-editor">
+        <label>徽标字样 (badge)
+          <input id="meta-badge" type="text" maxlength="24" placeholder="例如 本地 / TS-ASTATION" autocomplete="off">
+          <small>显示在卡片左上角，只影响本机显示，不改远程中控。</small>
+        </label>
+        <label>显示名称 (label)
+          <input id="meta-label" type="text" maxlength="64" placeholder="例如 HP/Keysight 3458A" autocomplete="off">
+          <small>留空表示使用插件声明的默认名称。</small>
+        </label>
+        <div class="meta-preview"><span>预览</span><span id="meta-preview-badge" class="source-badge is-local">本地</span><span id="meta-preview-label">—</span></div>
+      </div>
+      <p id="meta-editor-error" class="error"></p>
+      <div class="modal-actions">
+        <button id="meta-cancel" class="secondary">取消</button>
+        <button id="meta-save" class="primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <!-- identity.js 必须在 app.js 之前：app.js 的 api() 用 window.IHIdentity 加身份头。 -->
+  <script src="/ui/identity.js"></script>
+  <!-- vnc.js 必须在 app.js 之前：renderWidget 的 `case 'screen'` 调用 window.IHVnc。 -->
+  <script src="/ui/vnc.js"></script>
+  <script src="/ui/app.js"></script>
+</body>
+</html>

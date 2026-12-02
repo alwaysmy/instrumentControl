@@ -1,0 +1,8 @@
+{
+  "id": "dmm34465a",
+  "name": "Keysight 34465A",
+  "version": "0.3.0",
+  "api_version": "1",
+  "entry": "instrument-hub-plugin-dmm34465a",
+  "transports": ["raw_tcp", "visa"]
+}

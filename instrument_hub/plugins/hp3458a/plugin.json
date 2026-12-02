@@ -1,0 +1,8 @@
+{
+  "id": "hp3458a",
+  "name": "HP/Keysight 3458A",
+  "version": "0.3.0",
+  "api_version": "1",
+  "entry": "instrument-hub-plugin-hp3458a",
+  "transports": ["visa"]
+}

@@ -5,7 +5,9 @@ description: instrument MCP 使用指引 — 八台仪器（SDS804 示波器、S
 
 # instrument MCP 使用指引
 
-MCP server：`mcp_instruments/server.py`（71 操作 = 67 设备专用 + 3 通用护栏 + 1 故障兜底，八台设备）。
+MCP server：`mcp_instruments/server.py`（71 操作 = 67 设备专用 + 3 通用护栏 + 1 故障兜底，八台设备；
+以 `instr_search("")` 的实际返回为准）。仪器项目仓路径与 MCP 端点见本 skill 目录的 `config.json`
+（`instrument_control_root` / `mcp_endpoint`）。
 **暴露方式取决于 profile**（`--profile=` 或环境变量 `INSTRUMENT_MCP_PROFILE`，默认 `compact`）：
 
 | profile | 模型看到的工具 | 本文的用法 |
@@ -79,8 +81,14 @@ instr_call(op="sds.measure", args={"item": "PKPK", "ch": 1})
 **脚本直连的标准头**（护栏不降级的关键——黑名单/查询判据与 MCP 同一份代码）：
 
 ```python
+import json
 import sys
-sys.path.insert(0, r"D:\WorkDesigns\3_WorkTools\instrumentControl")   # 或相对定位
+from pathlib import Path
+
+INSTRUMENT_ROOT = json.loads(
+    Path(r"<skill 目录>\config.json").read_text(encoding="utf-8")
+)["instrument_control_root"]
+sys.path.insert(0, INSTRUMENT_ROOT)
 from instrument_runtime import broker          # decide_scpi / drain_errors / audit_scpi
 from sds_control import find_sds               # 各设备库，地址走解析层（不写死 IP）
 
@@ -126,7 +134,14 @@ MCP 侧（单例 `127.0.0.1:8765/mcp`）与脚本侧**可以并行使用不同�
 3. **多步序列/循环 → 写脚本，用设备库的"原生命令透传"**（不是自己开 socket）：
 
    ```python
-   import sys; sys.path.insert(0, r"D:\WorkDesigns\3_WorkTools\instrumentControl")
+   import json
+   import sys
+   from pathlib import Path
+
+   INSTRUMENT_ROOT = json.loads(
+       Path(r"<skill 目录>\config.json").read_text(encoding="utf-8")
+   )["instrument_control_root"]
+   sys.path.insert(0, INSTRUMENT_ROOT)
    from instrument_runtime import broker
    from sdg_control import find_sdg                 # 地址走解析层，不写死 IP
 
@@ -174,7 +189,7 @@ MCP 侧（单例 `127.0.0.1:8765/mcp`）与脚本侧**可以并行使用不同�
 
 ```
 需要知道有哪些设备在线？
-  → instr_discover（LAN 网段 + USB/GPIB/串口全探测；串口被占用给提示，
+  → instr.discover（compact：instr_call("instr.discover")；legacy：instr_discover）——LAN 网段 + USB/GPIB/串口全探测；串口被占用给提示，
     驱动挂起 6s 硬超时；代理 fake-IP 干扰 LAN 时降级 warning 不影响 VISA 结果；
     串口换号/新设备进场后用它重新定位）
 
@@ -617,7 +632,7 @@ DH1766 与 SDS 不同：**任何远程会话都会把电源置为 `REM`**——�
 ## 四、典型工作流
 
 **信号链验证**（SDG 输出 → SDS 测量）：
-1. `sdg_set_wave(ch=2, wvtp="SINE", freq_hz=1000, amp_v=2)` 
+1. `sdg_set_wave(ch=2, wvtp="SINE", freq_hz=1000, amp_v=2)`
 2. `sdg_output(ch=2, on=True, expect_load="HZ", confirm=True)`
 3. `sds_auto_scale(ch=4)`（信号接在 C4）
 4. `sds_measure(item="PKPK")` + `sds_measure(item="FREQ")` 断言
@@ -696,6 +711,14 @@ MCP 进程通常已带管理员（可直接用）；若工具报"需要管理员
 - **SDG（LAN 通路）**：解析层默认 VXI-11 **inst0**；**不要手搓 5025 raw socket**——
   台架实测两台 SDG2122X 的 5025 可连接但 `*IDN?` 无应答（2026-10-27），而 VXI-11 正常；
   手册虽写支持 Socket 5025/Telnet 5024，但本仓一律走 VXI-11/库（详见「零.六」）。
+- **SDG2122X 的 `:ROSC`**：`:ROSC INT,10MOUT,ON` 不是手册写法（手册是 `:ROSC <src>` 与
+  `:ROSC 10MOUT,<state>` 两条，`:ROSC?` 只是把两条的状态合并返回）。固件 2.01.01.38R4
+  执行了 INT、对 `10MOUT,ON` 回 `-108 Parameter not allowed`，每发一次留一条，10 条后
+  `-350 Queue overflow`，而回读一直正确，所以长期没人发现。**主机只发 `:ROSC INT`**
+  （10 MHz 输出自己保持 ON），从机发 `:ROSC EXT`（2026-11-30 实测，56 号 E33）。
+- **自己写序列时（pyvisa）**：`ResourceManager()` 是进程级单例，只 `close()` 自己打开的
+  资源，**不要调用 `rm.close()`**——同进程里其它仪器的会话全部 `InvalidSession`，收尾
+  恢复会中途断掉（2026-11-30 实测：SDG 输出被留在 OFF）。恢复语句要逐项执行、逐项回读。
 - **RIGOL 示波器（DHO/MHO 共享内核 rigol_scope）**：系列差异一律走
   `rigol_scope/families.py` 的 Family 表（清测量 DHO `:MEASure:CLEar` vs MHO
   `:MEASure:DELete`；采集第四态 DHO `ULTRa` vs MHO `HRESolution`；边沿第三态
@@ -738,9 +761,10 @@ MCP 进程通常已带管理员（可直接用）；若工具报"需要管理员
 **自救命令（幂等，随时可跑，安全）**：
 
 ```powershell
-pwsh -NoProfile -File D:\WorkDesigns\3_WorkTools\instrumentControl\mcp_instruments\run_remote.ps1 status
+$root = (Get-Content "<skill 目录>\config.json" -Raw | ConvertFrom-Json).instrument_control_root
+pwsh -NoProfile -File "$root\mcp_instruments\run_remote.ps1" status
 # running:false → 拉起；running:true → 服务没挂，去查别的原因
-pwsh -NoProfile -File D:\WorkDesigns\3_WorkTools\instrumentControl\mcp_instruments\run_remote.ps1 start
+pwsh -NoProfile -File "$root\mcp_instruments\run_remote.ps1" start
 ```
 
 `start` **幂等**（已在跑就 no-op），且用 **detached 进程**启动 —— 不依赖这个 shell 存活，
